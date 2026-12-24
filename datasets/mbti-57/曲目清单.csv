@@ -1,0 +1,58 @@
+﻿编号,曲名,首评,入库方式,起点秒,终点秒,BPM,Top 原音数,Top 现音数,Root 原音数,Root 现音数,修改 Top,修改 Root,Top 有叠音,Root 有叠音,含 Root,分轨 MIDI,仅旋律 MIDI,调式复核,已确认主音,已确认调式
+1,ball w_o you,95,人工微调,0.128,7.084521739130435,138,13,12,13,12,1,1,1,1,1,分轨/01 - ball w_o you.mid,仅旋律/01 - ball w_o you.mid,已确认,A♭,ionian
+4,BIRDS OF A FEATHER,100,直接入选,0.384,9.526857142857143,105,24,24,1,1,0,0,0,0,1,分轨/04 - BIRDS OF A FEATHER.mid,仅旋律/04 - BIRDS OF A FEATHER.mid,已确认,D,ionian / lydian
+5,Loyal,100,直接入选,0.074,9.770969696969697,99,17,17,8,8,0,0,0,0,1,分轨/05 - Loyal.mid,仅旋律/05 - Loyal.mid,已确认,B,ionian / lydian
+6,You Know You Like It,93,直接入选,142.045,151.84091836734692,98,25,25,11,11,0,0,0,0,1,分轨/06 - You Know You Like It.mid,仅旋律/06 - You Know You Like It.mid,已确认,E♭,ionian
+7,Get Low,95,直接入选,57.118,66.62295049504951,101,42,42,12,12,0,0,0,0,1,分轨/07 - Get Low.mid,仅旋律/07 - Get Low.mid,已确认,F,harmonic_major
+8,A Different Way,95,直接入选,0.57,9.712857142857143,105,24,24,11,11,0,0,0,0,1,分轨/08 - A Different Way.mid,仅旋律/08 - A Different Way.mid,已确认,C♯,lydian
+9,BOP,95,直接入选,0.016,7.575055118110236,127,21,21,5,5,0,0,0,0,1,分轨/09 - BOP.mid,仅旋律/09 - BOP.mid,已确认,B,ionian
+10,ROCKSTAR,100,直接入选,10.857,21.523666666666664,90,42,42,22,22,0,0,0,0,1,分轨/10 - ROCKSTAR.mid,仅旋律/10 - ROCKSTAR.mid,已确认,E♭,phrygian
+12,HOT ONE,90,人工微调,12.143,18.03257055214724,163,20,20,4,4,0,1,0,0,1,分轨/12 - HOT ONE.mid,仅旋律/12 - HOT ONE.mid,已确认,F,ionian / lydian
+13,Rosary,90,人工微调,0,6.486486486486487,148,18,18,7,7,1,1,0,1,1,分轨/13 - Rosary.mid,仅旋律/13 - Rosary.mid,已确认,C♯,ionian / mixolydian / harmonic_major
+16,Shape of You,100,直接入选,0,10.0,96,24,24,24,24,0,0,0,0,1,分轨/16 - Shape of You.mid,仅旋律/16 - Shape of You.mid,已确认,E,ionian
+17,Lucky You,95,直接入选,0.023,6.297509803921568,153,32,32,0,0,0,0,0,0,0,分轨/17 - Lucky You.mid,仅旋律/17 - Lucky You.mid,已确认,C♯,ionian
+19,Cinderella,100,直接入选,0,7.384615384615385,130,22,22,4,4,0,0,0,0,1,分轨/19 - Cinderella.mid,仅旋律/19 - Cinderella.mid,已确认,E♭,ionian / lydian
+21,Lemonade (feat. NAV),95,直接入选,0,6.857142857142857,140,19,19,7,7,0,0,0,0,1,分轨/21 - Lemonade (feat. NAV).mid,仅旋律/21 - Lemonade (feat. NAV).mid,已确认,E,ionian
+22,Lost Me (feat. Lil Mosey),90,用户确认沿用原稿,0,10.666666666666666,90,20,20,14,14,0,0,0,0,1,分轨/22 - Lost Me (feat. Lil Mosey).mid,仅旋律/22 - Lost Me (feat. Lil Mosey).mid,已确认,E,lydian
+25,MIDDLE CHILD,90,人工微调,0.676,8.417935483870968,124,8,8,8,8,0,1,0,0,1,分轨/25 - MIDDLE CHILD.mid,仅旋律/25 - MIDDLE CHILD.mid,已确认,E♭,mixolydian
+26,DnD,100,直接入选,0.44,7.060689655172414,145,20,20,4,4,0,0,0,0,1,分轨/26 - DnD.mid,仅旋律/26 - DnD.mid,已确认,E,ionian
+27,Lucid Dreams,100,直接入选,0.075,11.503571428571428,84,27,27,17,17,0,0,0,0,1,分轨/27 - Lucid Dreams.mid,仅旋律/27 - Lucid Dreams.mid,已确认,A,ionian
+29,Forever,100,直接入选,0.25,7.107142857142857,140,22,22,6,6,0,0,0,0,1,分轨/29 - Forever.mid,仅旋律/29 - Forever.mid,已确认,A,lydian
+30,Intentions,95,直接入选,0.105,6.591486486486487,148,24,24,4,4,0,0,0,0,1,分轨/30 - Intentions.mid,仅旋律/30 - Intentions.mid,已确认,A,ionian
+32,UNDERDOGS,100,直接入选,0.42,6.3459259259259255,162,30,30,4,4,0,0,0,0,1,分轨/32 - UNDERDOGS.mid,仅旋律/32 - UNDERDOGS.mid,已确认,C♯,lydian
+35,XO TOUR Llif3,90,人工微调,0.053,6.224252249935716,155.56,15,15,5,5,0,1,0,0,1,分轨/35 - XO TOUR Llif3.mid,仅旋律/35 - XO TOUR Llif3.mid,已确认,G,lydian
+36,Cold Water,90,人工微调,3.03,13.35258064516129,93,30,32,8,8,1,0,1,0,1,分轨/36 - Cold Water.mid,仅旋律/36 - Cold Water.mid,已确认,A,ionian
+37,Maps,90,人工微调,0.23,8.23,120,25,25,9,9,1,0,1,0,1,分轨/37 - Maps.mid,仅旋律/37 - Maps.mid,已确认,E,ionian
+38,Moves Like Jagger,90,人工微调,0.125,7.625,128,28,28,16,16,1,0,1,0,1,分轨/38 - Moves Like Jagger.mid,仅旋律/38 - Moves Like Jagger.mid,已确认,D,lydian
+39,In the Name of Love,90,人工微调,0.245,7.409179104477612,134,29,27,3,3,1,0,0,0,1,分轨/39 - In the Name of Love.mid,仅旋律/39 - In the Name of Love.mid,已确认,G,mixolydian
+40,Byte,100,直接入选,37.735,45.235,128,26,26,8,8,0,0,0,0,1,分轨/40 - Byte.mid,仅旋律/40 - Byte.mid,已确认,G,aeolian
+42,Scared to Be Lonely,90,人工微调,0.88,7.8365217391304345,138,19,19,4,4,1,0,0,0,1,分轨/42 - Scared to Be Lonely.mid,仅旋律/42 - Scared to Be Lonely.mid,已确认,E,ionian
+43,These Are The Times,99,直接入选,2.162,9.721055118110236,127,25,25,14,14,0,0,0,0,1,分轨/43 - These Are The Times.mid,仅旋律/43 - These Are The Times.mid,已确认,A,lydian
+44,There For You,90,人工微调,0.033,9.089603773584905,106,24,20,4,4,1,0,0,0,1,分轨/44 - There For You.mid,仅旋律/44 - There For You.mid,已确认,D,ionian
+45,Am I Dreaming,100,直接入选,0.004,10.670666666666666,90,27,27,8,8,0,0,0,0,1,分轨/45 - Am I Dreaming.mid,仅旋律/45 - Am I Dreaming.mid,已确认,C,ionian
+46,Too Many Nights,90,人工微调,10.93,21.839090909090906,88,32,32,7,11,0,1,0,0,1,分轨/46 - Too Many Nights.mid,仅旋律/46 - Too Many Nights.mid,已确认,B♭,ionian
+47,Space Cadet,90,校订室复核沿用原稿,0.012,8.819339449541285,109,16,16,8,8,0,0,0,0,1,分轨/47 - Space Cadet.mid,仅旋律/47 - Space Cadet.mid,已确认,A♭,ionian
+48,So Sick,100,直接入选,0.207,10.312263157894737,95,23,23,8,8,0,0,0,0,1,分轨/48 - So Sick.mid,仅旋律/48 - So Sick.mid,已确认,B,lydian
+49,What A Dream,95,直接入选,179.2325,189.61249999999998,92.48554913294798,30,30,19,19,0,0,0,0,1,分轨/49 - What A Dream.mid,仅旋律/49 - What A Dream.mid,已确认,E♭,ionian
+50,Chosen 1,100,直接入选,0.144,11.710265060240964,83,20,20,6,6,0,0,0,0,1,分轨/50 - Chosen 1.mid,仅旋律/50 - Chosen 1.mid,已确认,B,ionian
+51,Martin & Gina,100,直接入选,122.666,132.8787659574468,94,16,16,6,6,0,0,0,0,1,分轨/51 - Martin & Gina.mid,仅旋律/51 - Martin & Gina.mid,已确认,E,ionian
+52,RAPSTAR,100,直接入选,0.034,11.885851851851852,81,33,33,2,2,0,0,0,0,1,分轨/52 - RAPSTAR.mid,仅旋律/52 - RAPSTAR.mid,已确认,C♯,ionian
+53,Enjoy Yourself,100,直接入选,0,9.896907216494846,97,19,19,11,11,0,0,0,0,1,分轨/53 - Enjoy Yourself.mid,仅旋律/53 - Enjoy Yourself.mid,已确认,G,ionian
+54,No Surprises,100,直接入选,0.073,6.512999999195001,149.068323,16,16,7,7,0,0,0,0,1,分轨/54 - No Surprises.mid,仅旋律/54 - No Surprises.mid,已确认,F,ionian / harmonic_major
+58,Shape Of My Heart,100,直接入选,0.591,12.019571428571428,84,24,24,8,8,0,0,0,0,1,分轨/58 - Shape Of My Heart.mid,仅旋律/58 - Shape Of My Heart.mid,已确认,A,ionian
+59,@liluzivert freestyle,95,直接入选,199.086,206.19711111111113,135,37,37,9,9,0,0,0,0,1,分轨/59 - @liluzivert freestyle.mid,仅旋律/59 - @liluzivert freestyle.mid,已确认,A,ionian
+60,独一VU二,90,人工微调,0.004999999999999893,7.505,128.0,25,25,3,4,0,1,0,0,1,分轨/60 - 独一VU二.mid,仅旋律/60 - 独一VU二.mid,已确认,A,ionian / lydian
+61,STAY,95,直接入选,0.222,5.8690588235294125,170,24,24,4,4,0,0,0,0,1,分轨/61 - STAY.mid,仅旋律/61 - STAY.mid,已确认,C♯,ionian
+62,Every Breath You Take,100,直接入选,0.628,8.8079591002045,117.36,32,32,32,32,0,0,0,0,1,分轨/62 - Every Breath You Take.mid,仅旋律/62 - Every Breath You Take.mid,已确认,A♭,ionian / lydian
+63,WAKE UP,90,人工微调,0.023,12.943592193808882,74.3,33,31,9,9,1,0,0,0,1,分轨/63 - WAKE UP.mid,仅旋律/63 - WAKE UP.mid,已确认,G,ionian / lydian
+64,YOSEMITE,90,人工微调,0.02,7.52,128,22,25,7,6,1,1,1,0,1,分轨/64 - YOSEMITE.mid,仅旋律/64 - YOSEMITE.mid,已确认,C,lydian
+65,Trouble Maker,95,直接入选,0.14,8.487826086956522,115,19,19,4,4,0,0,0,0,1,分轨/65 - Trouble Maker.mid,仅旋律/65 - Trouble Maker.mid,已确认,C♯,ionian / lydian
+66,Found Me,90,人工微调,64.71,77.66546558704454,74.1,43,42,8,8,1,0,0,0,1,分轨/66 - Found Me.mid,仅旋律/66 - Found Me.mid,已确认,E♭,ionian
+67,No Heart,90,人工微调,0,6.193548387096774,155,23,26,10,9,1,1,1,0,1,分轨/67 - No Heart.mid,仅旋律/67 - No Heart.mid,已确认,A,ionian
+68,Mixed Personalities (feat. Kanye West),95,直接入选,0,6.4,150,32,32,8,8,0,0,0,0,1,分轨/68 - Mixed Personalities (feat. Kanye West).mid,仅旋律/68 - Mixed Personalities (feat. Kanye West).mid,已确认,D,ionian
+69,The London (feat. J. Cole & Travis Scott),95,直接入选,88.19,97.98591836734694,98,8,8,11,11,0,0,0,0,1,分轨/69 - The London (feat. J. Cole & Travis Scott).mid,仅旋律/69 - The London (feat. J. Cole & Travis Scott).mid,已确认,G,ionian / mixolydian
+70,Whiplash,90,人工微调,0.68,8.299047619047618,126,13,13,8,8,1,0,0,0,1,分轨/70 - Whiplash.mid,仅旋律/70 - Whiplash.mid,已确认,F♯,ionian / mixolydian
+71,People,95,直接入选,19.45,29.1469696969697,99,18,18,4,4,0,0,0,0,1,分轨/71 - People.mid,仅旋律/71 - People.mid,已确认,C♯,ionian / mixolydian
+72,人为财死 鸟为食亡,95,直接入选,0.249,15.609,62.5,51,51,11,11,0,0,0,0,1,分轨/72 - 人为财死 鸟为食亡.mid,仅旋律/72 - 人为财死 鸟为食亡.mid,已确认,C♯,ionian
+73,闪电,95,直接入选,0.177,8.177,120,28,28,7,7,0,0,0,0,1,分轨/73 - 闪电.mid,仅旋律/73 - 闪电.mid,已确认,A♭,ionian
+76,芳草地,100,直接入选,0.0,6.0,160,23,23,4,4,0,0,0,0,1,分轨/76 - 芳草地.mid,仅旋律/76 - 芳草地.mid,已确认,C♯,phrygian / aeolian

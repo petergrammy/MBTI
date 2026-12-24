@@ -25,11 +25,18 @@ jobs:
         run: |
           python -m unittest discover -v
           python web/build.py --check
+      - name: Verify the 57-song catalog, MIDI pairs, labels and arrays
+        run: |
+          python - <<'PY'
+          from mbti import validate_library
+          result = validate_library("datasets/mbti-57")
+          assert result == dict(songs=57, midi=114, confirmed=57, arrays=True, has_root=56), result
+          PY
       - name: Exercise bilingual converter and editor
         if: matrix.python == '3.12'
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
-          python -m tests.check_web
-          python -m tests.check_editor
+          python -m tests.check_web --catalog datasets/mbti-57/曲目.json
+          python -m tests.check_editor --catalog datasets/mbti-57/曲目.json
           python -m tests.check_audio_web

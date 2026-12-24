@@ -8,6 +8,12 @@ MIDI-Based Tokenization Initiative · 0.4.0
 
 **0.4.0 新增本机音频转录。** 导入录音后，可自动选段或指定四小节，提取 Top 和 Root，下载 MIDI，或带着原曲进入校订室复听。自动提取结果保留为待复核初稿。
 
+## [MBTI-57 · MIDI dataset / MIDI 数据集](datasets/mbti-57/)
+
+57 reviewed four-bar motifs with human tonic and mode labels. Each has a [Root + Top MIDI](datasets/mbti-57/分轨/) and a [Top-only MIDI](datasets/mbti-57/仅旋律/). Open [the catalog](datasets/mbti-57/曲目.json) in either editor or load it with `open_library("datasets/mbti-57")`.
+
+57 首人工复听的四小节动机，含主音和调式标签。可浏览[曲目清单](datasets/mbti-57/曲目清单.csv)，或[下载仓库 ZIP](https://github.com/petergrammy/MBTI/archive/refs/heads/main.zip) 后在校订室导入 `datasets/mbti-57/曲目.json`。数据集随仓库提供，未打入 Python 安装包，未附原始录音。
+
 ## Offline tools · 离线工具
 
 | Language / 语言 | Analyze, edit and encode / 分析、校订与编码 | Edit directly / 直接校订 |
@@ -107,7 +113,7 @@ print(analyze_tonality(score, tonic="D")["compatibleModes"])
 
 The bundled example lasts two bars. Four-bar examples in the guides use a file that you supply. A candidate score ranks possibilities. Only a user decision confirms a tonic or a mode. Keep your recordings, catalogs and saved decisions on your own device.
 
-内置示例只有两小节，可用于调式分析。四小节功能请按指南导入自己的文件。算法排名仅供参考，指定主音后会预选所有无外音的调式，允许改选或只确认主音。仓库和安装包均不附带研究曲库。
+内置示例只有两小节，可用于调式分析。四小节功能可导入 MBTI-57 或自己的文件。算法排名仅供参考，指定主音后会预选所有无外音的调式，允许改选或只确认主音。
 
 | API | Use · 用途 |
 | --- | --- |
