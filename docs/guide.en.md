@@ -1,4 +1,4 @@
-# MBTI 0.3.0 guide
+# MBTI 0.4.0 guide
 
 [Home](../README.md) · [中文](guide.zh-CN.md) · [English offline page](../midi-to-c.en.html)
 
@@ -94,3 +94,51 @@ same_length = quantize_motif(motif, unit=3, edges="start", selection={"top": [0]
 ```
 
 Use `selection=None` for both parts, `"top"` or `"root"` for one part, or a mapping of zero-based indices in the original parts. Dynamic programming minimizes the sum of squared edge shifts within one grid unit per edge. Unselected notes stay fixed. Equal pitches cannot overlap in the same part. With `both`, both edges align and monophonic parts stay monophonic. With `start`, durations stay fixed. Different pitches may overlap, as reported by `plan.overlap`. A blocked plan has no partial edits. Applying it or quantizing directly raises `QuantizationConflict`. The result is a new motif with the same pitches, velocities and note counts.
+
+## Local audio transcription
+
+MIDI editing needs only the HTML file. Audio transcription also runs Beat This!, HDemucs and Basic Pitch on your computer. The three model files total about 327 MiB and are distributed separately.
+
+### Start and listen
+
+Run these commands from the repository. The extra dependencies are optional for MIDI users.
+
+```bash
+python -m pip install ".[audio]"
+python -m mbti.audio models
+python -m mbti.audio check
+python -m mbti.audio serve --lang en --open
+```
+
+- The first two commands need network access. If you already have the frozen files, skip `models` and set `MBTI_MODEL_DIR` or use the subcommand option `--model-dir`. The default directory is `~/.cache/mbti/models`. It should contain `small0.ckpt`, `hdemucs_high_trained.pt` and `basic_pitch/saved_models/icassp_2022/nmp.onnx`. The [frozen checksums](../mbti/audio/_weights.py) are checked before inference. The engine runs offline.
+- Both converters and both standalone editors include **Audio to MIDI**. Opening an HTML file directly shows a link to the local app. The service binds to `127.0.0.1:8765` by default. The browser sends the selected recording only to the same local origin. Temporary audio is removed after the request. Use Ctrl+C to stop.
+- Select a mono or stereo MP3, WAV or FLAC. The browser bridge accepts one file at a time, up to 128 MiB at 8–96 kHz, 20 minutes and 57.6 million frames. A fixed window may span up to 30 seconds. Use Python directly for larger inputs. Memory requirements grow with duration.
+- Select **Automatic** and **Extract motif**. Click a candidate to preview it or adjust the window. In **Fixed window**, enter a start time or use the playhead. Set the tempo to calculate the end, or edit the end to infer the tempo. The scores rank candidates and do not estimate accuracy.
+- **Review in editor** opens the original recording, time range, Top and Root together. Save the automatic candidate JSON for its rankings, detector, bass source and recording fingerprint. Export either the two-part MIDI or Top alone. Save your edits and human labels separately. Without reliable Top attacks the estimate keeps an empty track. Choose another window or edit by hand before exporting MIDI.
+
+### Python interface
+
+```python
+from mbti import audio
+
+engine = audio.AudioEngine()  # Optionally pass model_dir
+candidates = engine.find_segments("recording.mp3", limit=5)
+result = engine.transcribe_segment("recording.mp3")
+print(result.segment, result.detector, result.root_source)
+if result.motif is not None:
+    result.write_midi("parts.mid")
+    result.write_midi("top.mid", top_only=True)
+```
+
+`find_segments` gives the first-stage shortlist. Automatic transcription re-ranks the top two candidates and may select the runner-up. Pass a specific window with `engine.transcribe_segment(path, candidates[0])` or supply `start` in seconds plus either `end` or `bpm`. A fixed comparison may explicitly pass existing `reference_root` events. The output identifies this source as `reference`. The default is to re-estimate Root. The shortcut `audio.audio_to_midi(path, output)` writes MIDI and raises if Top is empty. Use `result.as_dict(title=...)` to inspect empty results or export evidence. If no complete window is found, search returns an empty tuple and automatic transcription raises `NoSegmentError`.
+
+For command-line use, run `python -m mbti.audio transcribe recording.mp3 parts.mid --json candidate.json` with new output paths. The four-bar grid has 12 steps per beat, 192 total. MIDI export uses 480 ticks per beat, retaining original key, velocity and a source time marker. The editor can import a JSON candidate with no Top. A valid `Motif` requires at least one Top note.
+
+### What the frozen pipeline reproduces
+
+1. Track beats and downbeats in the channel mean. Compute mid and side pitch spectra over 128 pitches at 25 frames per second. Compare changes in three frequency bands and rank windows by recurrence, downbeat support, timing error and strength.
+2. Add 0.65 seconds of context at both ends of each shortlisted window. Separate sources with HDemucs and measure pitch and onset evidence with Basic Pitch. Re-rank the first two windows with the original salience, coverage and clarity features. Use the winning window's isolated bass or observed lower accompaniment for Root. No notes are copied between windows.
+3. Decode one Top line within that same window. Combine left, right, mid, side and isolated accompaniment evidence with harmonic peaks. Use the short-attack branch when the ratio of the 20th to 90th percentile of peak strength is below 0.20. Otherwise follow sustained notes. Pitches span MIDI 0–127. Empty results stay empty.
+4. Earlier controlled comparisons fixed the excerpt and sometimes kept an earlier Root. A fresh search has no per-song exceptions, manual edits or human labels. Check dense mixtures, strong reverb, soft attacks and variable tempo by ear.
+
+An `AudioEngine` caches up to eight shortlists and results in process memory, keyed by recording contents, window and reference bass. Separated waveforms are discarded. Use `cache_size=0` to disable this cache or `clear_cache()` to release cached results and models. The reference environment used Python 3.12, NumPy 1.26.4, SciPy 1.13.1, PyTorch and torchaudio 2.9.1, ONNX Runtime 1.24.4, Beat This! 1.1.0, SoundFile 0.14.0 and soxr 1.2.0. Hardware and library versions can affect floating-point results.

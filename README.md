@@ -1,12 +1,12 @@
 # MBTI
 
-MIDI-Based Tokenization Initiative · 0.3.0
+MIDI-Based Tokenization Initiative · 0.4.0
 
 [English guide](docs/guide.en.md) · [中文指南](docs/guide.zh-CN.md) · [Python API](#python-api)
 
-**0.3.0** brings the four-bar MIDI editor and grid quantization to the offline tools. Compare a local recording with Root and Top, preview timing changes, and apply them to a copy of the score. The Python API uses the same grid and alignment rules.
+**0.4.0 adds local audio transcription.** Open a recording, compare four-bar candidates, and check the extracted Top and Root against the original in the MIDI editor. The frozen CPU pipeline runs locally. Download the models once or point MBTI at an existing copy.
 
-**0.3.0 新增 MIDI 校订室与贴网格。** 可在钢琴卷帘窗中编辑 Top 和 Root，载入本地原曲同步对照，预览逐音改动后再应用。Python API 和网页采用相同的网格与对齐规则。
+**0.4.0 新增本机音频转录。** 导入录音后，可自动选段或指定四小节，提取 Top 和 Root，下载 MIDI，或带着原曲进入校订室复听。自动提取结果保留为待复核初稿。
 
 ## Offline tools · 离线工具
 
@@ -15,9 +15,9 @@ MIDI-Based Tokenization Initiative · 0.3.0
 | English | [MIDI to C](./midi-to-c.en.html) | [MIDI editor](./midi-editor.en.html) |
 | 简体中文 | [MIDI 归一到 C](./midi-to-c.zh-CN.html) | [MIDI 校订室](./midi-editor.zh-CN.html) |
 
-Download one HTML file and open it locally. Each file works offline. In MIDI to C, click **MIDI editor** to edit the selected phrase. **Apply & return** sends the current score back to the converter. Export a JSON backup to keep a whole editing session.
+Open one downloaded HTML file for offline MIDI work. Audio inference requires the optional local service below. In MIDI to C, click **MIDI editor** to edit the selected phrase. **Apply & return** sends the current score back to the converter. Export a JSON backup to keep a whole editing session.
 
-下载其中一个 HTML 文件，用浏览器打开即可。主页点击**MIDI 校订室**进入当前选段，**应用并返回**将当前曲目的校订稿带回主页。多首进度请在校订室里备份为 JSON。原曲、曲库与草稿均留在本机。
+下载其中一个 HTML 文件，用浏览器打开即可离线处理 MIDI。音频推理需启动下方的可选本机服务。主页点击**MIDI 校订室**进入当前选段，**应用并返回**将当前曲目的校订稿带回主页。多首进度请在校订室里备份为 JSON。原曲、曲库与草稿均留在本机。
 
 | Export mode / 导出方式 | Result / 输出 |
 | --- | --- |
@@ -27,6 +27,22 @@ Download one HTML file and open it locally. Each file works offline. In MIDI to 
 In `time` mode, the two-bar example produces a `2 × 25 × 96` motif at 12 steps per quarter note.
 
 在 `time` 模式下，内置的两小节示例按每个四分音符 12 格导出，形状为 `2 × 25 × 96`。
+
+## Audio to MIDI · 音频转 MIDI
+
+From the repository, install the optional dependencies and verified weights once. Then run the last command whenever you need the local app. Use `--lang zh-CN` for Chinese.
+
+在仓库根目录运行。前两行只需执行一次。已有冻结模型时可省略第二行，在最后一行添加 `--model-dir 模型目录`。中文页将 `en` 改为 `zh-CN`。
+
+```bash
+python -m pip install ".[audio]"
+python -m mbti.audio models
+python -m mbti.audio serve --lang en --open
+```
+
+The service listens on 127.0.0.1. It accepts one recording at a time. There is no external inference API. Review the estimates before using them as labels. See [audio setup and API](docs/guide.en.md#local-audio-transcription).
+
+录音交给 127.0.0.1 上的本机服务，一次处理一个文件，不调用外部推理 API。自动提取结果未经人工确认。详见[音频配置与接口](docs/guide.zh-CN.md#本机音频转录)。
 
 ## Python API
 
@@ -95,6 +111,7 @@ The bundled example lasts two bars. Four-bar examples in the guides use a file t
 
 | API | Use · 用途 |
 | --- | --- |
+| `audio.find_segments`, `audio.transcribe_segment`, `audio.audio_to_midi` | Local recording to candidates, events and MIDI · 录音选段、转录与 MIDI 写回 |
 | `read_midi`, `list_tracks`, `encode_midi` | Source ticks, tracks, sparse and time formats · 原始事件、选轨和原有两种编码 |
 | `select_motif`, `encode_motif`, `write_motif` | Four-bar parts, arrays and MIDI · 双声部截取、编码与写回 |
 | `preview_quantization`, `quantize_motif` | Preview and apply grid alignment · 预览逐音差异，按选区或声部贴网格 |
@@ -109,8 +126,8 @@ python web/build.py
 python web/build.py --check
 ```
 
-The builder uses the standard library, renders four standalone HTML files, and embeds the shared scale definitions from [scales.json](mbti/scales.json). To exercise the offline pages, install Playwright and Chromium and run `python -m tests.check_web` and `python -m tests.check_editor`. Add `--catalog /path/to/曲目.json` to compare a local catalog with Python. No browser dependencies are required by the package.
+The builder uses the standard library, renders four standalone HTML files, and embeds the shared scale definitions from [scales.json](mbti/scales.json). To exercise the offline pages, install Playwright and Chromium and run `python -m tests.check_web`, `python -m tests.check_editor` and `python -m tests.check_audio_web`. Add `--catalog /path/to/曲目.json` to either of the first two commands to compare a local catalog with Python. No browser dependencies are required by the package.
 
-网页构建使用 Python 标准库。运行 `python web/build.py` 会同时更新仓库根目录的四份 HTML。浏览器测试需另装 Playwright 和 Chromium，分别运行 `python -m tests.check_web` 和 `python -m tests.check_editor`。
+网页构建使用 Python 标准库。运行 `python web/build.py` 会同时更新仓库根目录的四份 HTML。浏览器测试需另装 Playwright 和 Chromium，分别运行 `python -m tests.check_web`、`python -m tests.check_editor` 和 `python -m tests.check_audio_web`。最后一项默认使用测试替身验证交互，加 `--recording 本地录音 --model-dir 模型目录` 才会运行真实模型。
 
 Piano samples · 钢琴采样　[Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The existing offline bank is trimmed, levelled and resampled to mono. 已裁剪、调整音量并转换为单声道。

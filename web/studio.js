@@ -9,16 +9,16 @@
   }
   dialog.addEventListener('cancel',event=>{event.preventDefault(); dismiss();});
   const sessionKey=()=>[midi,$('mfTop').value,$('mfRoot').value,$('mfBar').value,JSON.stringify(modeSite.getConfirmed())];
-  async function launch() {
+  async function launch(recordingInput=null) {
     if (building) return;
     building=true;
     try {
-      const input=motifSite.editorInput();
+      const input=recordingInput || motifSite.editorInput();
       const key=sessionKey();
       $('stop').click();
       document.documentElement.classList.add('editing');
       dialog.showModal();
-      if (!mounted || key.some((item,i)=>item!==previous[i])) {
+      if (recordingInput || !mounted || key.some((item,i)=>item!==previous[i])) {
         if (mounted && !frame.contentWindow.studio.canReplace()) {
           frame.focus();
           frame.contentWindow.document.getElementById('backup').click();
@@ -48,5 +48,9 @@
       message(e.message,true);
     } finally { building=false; }
   }
-  $('openStudio').onclick=$('mfEdit').onclick=launch;
+  $('openStudio').onclick=$('mfEdit').onclick=()=>launch();
+  createAudioTool({
+    onShow:()=>$('stop').click(),
+    onEdit:(row,recording)=>launch({catalog:[row],id:row.id,recording})
+  });
 })();

@@ -20,7 +20,13 @@ def editor_template(lang, page, tonality):
     reader = page[
         page.index("function readMidi(") : page.index("function stepsThroughLastBar(")
     ]
-    scripts = [reader, tonality, source("panel.js"), source("motif-midi.js")]
+    scripts = [
+        reader,
+        tonality,
+        source("panel.js"),
+        source("motif-midi.js"),
+        source("audio.js"),
+    ]
     scripts.extend(
         source(f"editor/{name}.js")
         for name in (
@@ -45,6 +51,7 @@ def editor_template(lang, page, tonality):
             "editor/editor.css",
             "editor/mode.css",
             "editor/quantize.css",
+            "audio.css",
         )
     )
     template = re.sub(
@@ -68,13 +75,14 @@ def render():
         source("site.js"),
         source("motif-midi.js"),
         source("motif.js"),
+        source("audio.js"),
         source("studio.js"),
     ]
     if any("</script" in text.lower() for text in scripts):
         raise ValueError("Unexpected script terminator")
     fragments = {
         "styles": "\n".join(
-            source(name) for name in ("panel.css", "site.css", "motif.css")
+            source(name) for name in ("panel.css", "site.css", "motif.css", "audio.css")
         ),
         "bank.json": source("bank.json"),
         "player.js": source("player.js"),

@@ -53,7 +53,7 @@ $('restore').onclick=()=>{
 };
 
 window.addEventListener('keydown',e=>{
-  if (!current || $('dialog').open || e.isComposing) return;
+  if (!current || $('recordingPanel')?.open || $('dialog').open || e.isComposing) return;
   if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s') {
     e.preventDefault();
     e.target.blur();

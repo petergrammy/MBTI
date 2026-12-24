@@ -29,7 +29,7 @@ window.studio = {
     let initial=null;
     try {
       const ticket=++reading;
-      if (input?.catalog) await openCatalog(input.catalog,ticket,input.id);
+      if (input?.catalog) await openCatalog(input.catalog,ticket,input.id,input.recording);
       else if (input?.midi) await openMidi(input.midi,input.name,ticket);
       if (input?.inPlace) initial=rows;
     } catch(e) { report(e); }
@@ -37,3 +37,11 @@ window.studio = {
 };
 $('menu').disabled=true;
 $('applyEditor').disabled=true;
+
+createAudioTool({
+  onShow:()=>audio.stop(),
+  async onEdit(row,recording) {
+    try { await openCatalog([row],++reading,row.id,recording); }
+    catch (error) { report(error); }
+  }
+});

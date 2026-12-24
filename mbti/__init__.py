@@ -11,8 +11,11 @@ from .tonality import (
     MODES, TONALITY_VERSION, analyze_tonality, confirm_tonality, normalize_tonality,
 )
 
-__version__ = "0.3.0"
+from . import audio
+
+__version__ = "0.4.0"
 __all__ = [
+    "audio",
     "encode_midi", "list_tracks", "TrackInfo", "SparseEncoding", "TimeEncoding",
     "Score", "read_midi", "Motif", "MotifEncoding", "select_motif", "encode_motif",
     "write_motif", "Library", "LibraryEntry", "open_library", "validate_library",

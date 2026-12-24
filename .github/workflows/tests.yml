@@ -20,7 +20,7 @@ jobs:
         run: |
           python -m pip wheel --no-deps -w dist .
           python -m pip install dist/*.whl
-          python -I -c "import mbti; assert len(mbti.MODES) == 8"
+          python -I -c "import mbti; from mbti.audio.server import pages_directory; assert len(mbti.MODES) == 8 and pages_directory().is_dir()"
       - name: Check API compatibility and offline builds
         run: |
           python -m unittest discover -v
@@ -32,3 +32,4 @@ jobs:
           python -m playwright install --with-deps chromium
           python -m tests.check_web
           python -m tests.check_editor
+          python -m tests.check_audio_web

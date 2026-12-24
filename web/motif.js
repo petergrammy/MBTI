@@ -62,7 +62,7 @@ window.motifSite = (() => {
     require(!row.midiHash || !label?.midiHash || row.midiHash === label.midiHash,
       '调式标签与当前谱稿不匹配。','Label does not match the score.');
     const {start,end,score,sha256,song,priority,changed}=row;
-    return {start,end,score,sha256,song,priority,changed,id:row.id, title:row.title, top, root, bpm:row.bpm, tonality:label,
+    return {start,end,score,sha256,song,priority,changed,audio:row.audio,needs_review:row.needs_review,id:row.id, title:row.title, top, root, bpm:row.bpm, tonality:label,
             midiHash:row.midiHash || label?.midiHash || null};
   }
   function closeLibrary() {
@@ -154,7 +154,11 @@ window.motifSite = (() => {
     const label = modeSite.getConfirmed();
     const tonality = full && label && !label.stale && label.scope?.start===0 &&
       label.scope.end===end && label.scope.tracks.length===midi.groups.length ? label : null;
-    return {schema:'mbti-motif/1',id:active?.id??1,title:active?.title??basename,top,root,
+    const provenance=full && active?.audio ? {
+      audio:active.audio,needs_review:active.needs_review,sha256:active.sha256,
+      start:active.start,end:active.end
+    } : {};
+    return {schema:'mbti-motif/1',id:active?.id??1,title:active?.title??basename,top,root,...provenance,
             bpm:active?.bpm??bpm,has_root:!!root.length,grid,steps,
             carried_in,carried_out,tonality,midiHash:full ? midi.sourceHash : null,full};
   }

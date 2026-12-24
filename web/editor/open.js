@@ -41,6 +41,10 @@ async function prepare(input) {
   const row={id,title,bpm,start,end,score,top,root,tonality:catalogLabel(input),
     song:typeof input.song==='string'?input.song:'',info:typeof input.info==='string'?input.info:'',
     priority:!!input.priority,changed:!!input.changed};
+  if (input.audio?.algorithm && typeof input.audio.algorithm==='string') {
+    row.audio=input.audio;
+    row.info=tr('自动提取 · 请复听','Automatic estimate · Review needed');
+  }
   const eventHash=await hashBytes(MotifMidi.encode(row));
   row.sha256=input.sha256??input.midiHash??eventHash;
   check(hashPattern.test(row.sha256),'文件摘要无效。','Invalid source fingerprint.');
@@ -54,16 +58,17 @@ function resetFilters() {
   $('filter').value=$('ratingFilter').value='all';
   $('search').value='';
 }
-function installRows(group,first,updates=null,track='top') {
+function installRows(group,first,updates=null,track='top',recording=null) {
   if (projects.size && failedSaves.size) {
     confirmEdit(tr('有草稿未能保存','Unsaved drafts'),
       tr('请先导出进度。在新文件打开后，未保存的更改会丢失。','Back up first. Opening another file will discard unsaved work.'),
-      ()=>{ failedSaves.clear(); installRows(group,first,updates,track); },
+      ()=>{ failedSaves.clear(); installRows(group,first,updates,track,recording); },
       tr('放弃并打开','Discard and open'));
     return;
   }
   projects.clear(); historyMap.clear(); failedSaves.clear(); attachments.clear();
   rows=group; layer=track;
+  if (recording) attachments.set(group[0],recording);
   if (updates) {
     for (const r of group) setProject(r,updates.get(r.id),false);
   } else loadSaved();
@@ -78,11 +83,11 @@ function validateGroup(group) {
   check(Array.isArray(group) && group.length && new Set(group.map(r=>r?.id)).size===group.length,
     '曲库为空或编号重复。','Expected a non-empty list with unique IDs.');
 }
-async function openCatalog(data,ticket,first) {
+async function openCatalog(data,ticket,first,recording=null) {
   const group=data?.schema==='mbti-motif/1' ? [data] : data;
   validateGroup(group);
   const ready=await Promise.all(group.map(prepare));
-  if (ticket===reading) installRows(ready,first);
+  if (ticket===reading) installRows(ready,first,null,'top',recording);
 }
 async function restoreBackup(data,ticket) {
   check(data.grid===12 && data.steps===192,'备份网格不匹配。','Backup grid mismatch.');

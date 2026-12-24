@@ -231,7 +231,8 @@ def encode_motif(motif: Motif, *, transpose_to_c: bool = False) -> MotifEncoding
     return MotifEncoding(roll, velocity, shift, motif.has_root, tonic, modes)
 
 
-def write_motif(motif: Motif, path: str | os.PathLike | BinaryIO, *, top_only: bool = False) -> None:
+def write_motif(motif: Motif, path: str | os.PathLike | BinaryIO, *, top_only: bool = False,
+                source_start: float | None = None) -> None:
     """Export original pitches, onsets, lengths and velocities with four-bar tails."""
     ppq = 480
     ticks = ppq // GRID
@@ -242,6 +243,12 @@ def write_motif(motif: Motif, path: str | os.PathLike | BinaryIO, *, top_only: b
     conductor = file.add_track("Tempo")
     conductor.append(mido.MetaMessage("time_signature", numerator=4, denominator=4))
     conductor.append(mido.MetaMessage("set_tempo", tempo=tempo))
+    if source_start is not None:
+        if not math.isfinite(source_start) or source_start < 0:
+            raise ValueError("Expected non-negative source seconds.")
+        end = source_start + 960 / motif.bpm
+        marker = f"Source {source_start:.4f}s - {end:.4f}s"
+        conductor.append(mido.MetaMessage("marker", text=marker))
     conductor.append(mido.MetaMessage("end_of_track", time=STEPS * ticks))
 
     def write_track(name: str, channel: int, notes: Sequence[Note]) -> None:

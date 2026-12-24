@@ -1,4 +1,4 @@
-# MBTI 0.3.0 使用指南
+# MBTI 0.4.0 使用指南
 
 [返回首页](../README.md) · [English](guide.en.md) · [中文离线页](../midi-to-c.zh-CN.html)
 
@@ -94,3 +94,51 @@ same_length = quantize_motif(motif, unit=3, edges="start", selection={"top": [0]
 ```
 
 `selection=None` 处理双轨，也可传 `"top"`、`"root"` 或按原始轨内下标从 0 开始选音。算法用动态规划，在每个边界前后一个网格单位内最小化起止位移的平方和。未选音符固定，同轨同音高不重叠。`both` 同时对齐起止，原为单声部的轨道保持单声部。`start` 只贴起点并保持时值，不同音高可能产生重叠，见 `plan.overlap`。无法安放时整批不应用，调用 `apply()` 或直接量化会抛出 `QuantizationConflict`。返回新动机，保留音符数量、音高和力度。
+
+## 本机音频转录
+
+下载 HTML 即可编辑已有 MIDI。音频转录额外用到 Beat This!、HDemucs 和 Basic Pitch，由本机 Python 执行。权重约 327 MiB，仓库、网页和 Python 安装包均不内嵌这些权重。
+
+### 启动与试听
+
+在仓库根目录执行以下命令。普通 MIDI 安装不需要这些依赖。
+
+```bash
+python -m pip install ".[audio]"
+python -m mbti.audio models
+python -m mbti.audio check
+python -m mbti.audio serve --lang zh-CN --open
+```
+
+- 首次安装会联网获取依赖和权重。已保存权重时，省略 `models`，通过环境变量 `MBTI_MODEL_DIR` 或子命令的 `--model-dir` 指定包含 `small0.ckpt`、`hdemucs_high_trained.pt` 和 `basic_pitch/saved_models/icassp_2022/nmp.onnx` 的目录。默认目录为 `~/.cache/mbti/models`。程序按[冻结清单](../mbti/audio/_weights.py)校验文件，拒绝不匹配的权重。推理过程不联网。
+- 中英文主页和独立校订室均有「音频转 MIDI」入口。直接打开 HTML 时，按提示转到本机版。服务默认只监听 `127.0.0.1:8765`。浏览器只向同源本机服务发送所选文件，临时录音在请求结束后清理。按 Ctrl+C 关闭服务。
+- 选择单声道或立体声 MP3、WAV、FLAC。浏览器入口限 128 MiB、8–96 kHz、最长 20 分钟且不超过 5760 万采样帧。每次处理一首。固定选段最长 30 秒。更长文件可直接使用 Python API，内存用量随音频长度增长。
+- 选择「自动选段」并点击「提取动机」。点击候选可听原录音、换段或微调起点和速度。选择「指定四小节」可用播放位置设起点，填速度自动算终点，也可改终点反算速度。候选分数表达排序依据，不代表正确率。
+- 「同步校订」把原曲、时间窗、Top 和 Root 一起交给钢琴卷帘窗。原始自动稿可另存为 JSON，保留候选、检测分支、低音来源和录音摘要。下载 MIDI 时可选分轨或仅旋律。已校订的草稿和人工调式需另外保存。找不到可靠起音时保留空 Top，禁止直接导出该候选的 MIDI，可换段或进入校订室手工补录。
+
+### Python 接口
+
+```python
+from mbti import audio
+
+engine = audio.AudioEngine()  # 也可传 model_dir
+candidates = engine.find_segments("recording.mp3", limit=5)
+result = engine.transcribe_segment("recording.mp3")
+print(result.segment, result.detector, result.root_source)
+if result.motif is not None:
+    result.write_midi("parts.mid")
+    result.write_midi("top.mid", top_only=True)
+```
+
+`find_segments` 返回第一轮候选。省略时间窗的 `transcribe_segment` 会复评前两个候选，因此胜出片段可能变化。要固定某段，可传 `engine.transcribe_segment(path, candidates[0])`，或传 `start=起点秒数` 和 `end=终点秒数`、`bpm=速度` 中的一项。固定窗口可显式传入已有的 `reference_root` 复现旧版对照，结果标为 `reference`。默认重新推断 Root。使用 `audio.audio_to_midi(path, output)` 可一步写回，未识别到 Top 时抛出异常。使用 `result.as_dict(title=...)` 查看空轨与证据。扫描找不到可用选段时，候选列表为空，全自动转录抛出 `NoSegmentError`。
+
+命令行可用 `python -m mbti.audio transcribe recording.mp3 parts.mid --json candidate.json`。输出须为新文件。结果按每拍 12 格、四小节 192 格编码，MIDI 每拍 480 tick，保留原调、力度与来源时间标记。空 Top 的 JSON 可在校订室打开。构造有效 `Motif` 需要非空 Top。
+
+### 冻结算法的复现范围
+
+1. 对原始声道均值跟踪节拍和强拍。按每秒 25 帧提取 128 个音高的中心与侧向频谱。比较低、中、高频变化，按重复程度、强拍支持、拟合误差和能量给候选排序。
+2. 对前两个候选分别加 0.65 秒上下文。HDemucs 分离声部，Basic Pitch 提供音高和起音证据。原版复评函数使用初步伴奏音符的显著性、覆盖、声部清晰度等排序。从胜出片段的贝斯声部取 Root，证据不足时检查伴奏的真实低声部。选段之间不拼接音符。
+3. 在同一片段上运行冻结的单线 Top 提取。联合左右声道、均值、半差与分离伴奏的起音及泛音强度。按片段内谱峰强度的第 20 与第 90 百分位之比，低于 0.20 用短起音分支，其余用延音跟踪。音高覆盖 MIDI 0–127。空输出保持为空。
+4. 旧对照固定了切点，部分沿用旧 Root。完整自动流程会重新选段，不含逐曲例外、人工稿和确认标签。多声部重叠、强混响、弱起音和自由速度仍需重点复听。
+
+`AudioEngine` 默认在进程内最多缓存 8 条候选列表和转录结果，按录音内容、窗口与参考低音区分。分离波形不写入缓存。传 `cache_size=0` 可禁用，`clear_cache()` 释放缓存及模型。复测使用 Python 3.12、NumPy 1.26.4、SciPy 1.13.1、PyTorch 和 torchaudio 2.9.1、ONNX Runtime 1.24.4、Beat This! 1.1.0、SoundFile 0.14.0、soxr 1.2.0。不同硬件和依赖版本可能有浮点差异。

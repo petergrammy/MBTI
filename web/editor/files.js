@@ -36,6 +36,11 @@ async function exportRow() {
   const {id,title,bpm,top,root,score,tonality,start,end}=exportScore(current);
   check(top.length,'请先为 Top 选轨或添加音符。','Top is empty. Assign or edit this part first.');
   const row={schema:'mbti-motif/1',id,title,score,bpm,top,root,start,end,has_root:!!root.length,grid:12,steps:192};
+  if (current.audio) {
+    row.audio={...current.audio,edited:!!current.audio.edited || changed(current)};
+    row.sha256=current.sha256;
+    row.needs_review=!draft().done;
+  }
   row.midiHash=await hashBytes(MotifMidi.encode(row));
   // A selection-only review must never turn into a whole-phrase confirmation.
   if (tonality && tonality.scope.start===0 && tonality.scope.end===192 &&
