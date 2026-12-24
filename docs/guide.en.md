@@ -1,4 +1,4 @@
-# MBTI 0.4.0 guide
+# MBTI 0.5.0 guide
 
 [Home](../README.md) · [中文](guide.zh-CN.md) · [English offline page](../midi-to-c.en.html)
 
@@ -142,3 +142,47 @@ For command-line use, run `python -m mbti.audio transcribe recording.mp3 parts.m
 4. Earlier controlled comparisons fixed the excerpt and sometimes kept an earlier Root. A fresh search has no per-song exceptions, manual edits or human labels. Check dense mixtures, strong reverb, soft attacks and variable tempo by ear.
 
 An `AudioEngine` caches up to eight shortlists and results in process memory, keyed by recording contents, window and reference bass. Separated waveforms are discarded. Use `cache_size=0` to disable this cache or `clear_cache()` to release cached results and models. The reference environment used Python 3.12, NumPy 1.26.4, SciPy 1.13.1, PyTorch and torchaudio 2.9.1, ONNX Runtime 1.24.4, Beat This! 1.1.0, SoundFile 0.14.0 and soxr 1.2.0. Hardware and library versions can affect floating-point results.
+
+## Experimental OpenAI review
+
+This optional Python and CLI workflow compares the local baseline with a proposed transcription. The model sees symbolic candidates only. It cannot listen to the recording. Mock tests cover transport and validation. Live transcription quality and labor savings have not been measured. The webpages and the default local audio service never invoke this feature.
+
+### Inspect the request locally
+
+Set up the audio models as described above. From the repository root, install the optional packages. Both previews run without a key or a call to OpenAI.
+
+```bash
+python -m pip install ".[audio,review]"
+python -m mbti.review recording.mp3
+python -m mbti.review recording.mp3 --start 12 --bpm 120
+```
+
+A is the frozen first choice. If available, B is transcribed separately. Use `--start` with `--bpm` or `--end` to lock a single passage. Times are seconds. The preview shows the exact request including the [prompt](../mbti/review/prompts/review.md), [decision format](../mbti/review/prompts/decision.json), numeric evidence, detector names and candidate events. Recordings, stems, titles, local paths, file hashes, ratings and human labels stay local. Note events still disclose melodic content. Submit only material you are authorized to share.
+
+### Submit explicitly
+
+Set `OPENAI_API_KEY` locally following the [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart). Keep keys out of HTML and source control. This command makes one billable [Responses API](https://developers.openai.com/api/docs/guides/structured-outputs) request. The default client sets `store=False` and disables retries. The default model is `gpt-5-mini`. Use `--model` to choose a model with strict structured output support.
+
+```bash
+python -m mbti.review recording.mp3 --send --out comparison
+```
+
+In Python, inspect and reuse a local plan. Uncomment the final lines only when ready to submit.
+
+```python
+from mbti.review import prepare_review
+
+plan = prepare_review("recording.mp3")
+print(plan.request())
+# result = plan.submit()
+# result.save("comparison")
+```
+
+For a direct call, import `review_audio` from `mbti.review` and run `review_audio("recording.mp3")`. Passing your own `client` gives it control over transport and retries.
+
+### Inspect the result
+
+- T identifies a baseline lead note, R a lower part note and U an additional observation in the accompaniment. The model selects a single window, then keeps it, edits it or abstains. Edits can drop T/R events or select U events for Top within that window.
+- Local checks reject unknown or repeated IDs, cross-window edits, same-pitch overlaps, invalid events, and incomplete responses. The model cannot supply pitches or durations. Notes missed by both detectors require human review.
+- A new folder contains `baseline.json`, `review.json` with evidence and the decision, and `draft.json` if the model proposed a result. Nonempty transcriptions include MIDI files. Existing folders are never overwritten.
+- Open each transcription JSON in the MIDI editor with the local recording. Use a fixed window to compare note choices independently of automatic phrase selection. All drafts require review.

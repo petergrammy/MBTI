@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "window", "drop", "use", "flags"],
+  "properties": {
+    "action": {"type": "string", "enum": ["keep", "edit", "abstain"]},
+    "window": {"type": "string", "enum": ["A", "B"]},
+    "drop": {"type": "array", "items": {"type": "string"}},
+    "use": {"type": "array", "items": {"type": "string"}},
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "boundary", "weak_lead", "octave", "echo", "chord_bleed",
+          "root_uncertain", "timing", "ambiguous", "insufficient_evidence"
+        ]
+      }
+    }
+  }
+}

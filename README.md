@@ -1,12 +1,12 @@
 # MBTI
 
-MIDI-Based Tokenization Initiative · 0.4.0
+MIDI-Based Tokenization Initiative · 0.5.0
 
 [English guide](docs/guide.en.md) · [中文指南](docs/guide.zh-CN.md) · [Python API](#python-api)
 
-**0.4.0 adds local audio transcription.** Open a recording, compare four-bar candidates, and check the extracted Top and Root against the original in the MIDI editor. The frozen CPU pipeline runs locally. Download the models once or point MBTI at an existing copy.
+**Experimental in 0.5.0 · [OpenAI review](docs/guide.en.md#experimental-openai-review).** Inspect the [prompt and decision schema](mbti/review/prompts/) or preview the request locally. Explicit submission sends candidate note events and timing features. The original audio stays on your device. The quality of live model decisions has not been evaluated.
 
-**0.4.0 新增本机音频转录。** 导入录音后，可自动选段或指定四小节，提取 Top 和 Root，下载 MIDI，或带着原曲进入校订室复听。自动提取结果保留为待复核初稿。
+**0.5.0 实验功能 · [OpenAI 候选复核](docs/guide.zh-CN.md#openai-候选复核实验功能)。** [提示词与决策格式](mbti/review/prompts/)随包提供。可在本机预览，明确提交后才会发送候选音符和选段特征。原音留在本机。真实模型的校订效果尚未验证。
 
 ## [MBTI-57 · MIDI dataset / MIDI 数据集](datasets/mbti-57/)
 
@@ -49,6 +49,21 @@ python -m mbti.audio serve --lang en --open
 The service listens on 127.0.0.1. It accepts one recording at a time. There is no external inference API. Review the estimates before using them as labels. See [audio setup and API](docs/guide.en.md#local-audio-transcription).
 
 录音交给 127.0.0.1 上的本机服务，一次处理一个文件，不调用外部推理 API。自动提取结果未经人工确认。详见[音频配置与接口](docs/guide.zh-CN.md#本机音频转录)。
+
+## Experimental review · 实验性复核
+
+With the local audio models installed, preview the exact request from the repository root. These commands do not submit a recording or call the model.
+
+备好本机音频模型后，在仓库根目录安装可选依赖，预览完整请求。下面的命令不会向 OpenAI 发出请求。
+
+```bash
+python -m pip install ".[audio,review]"
+python -m mbti.review recording.mp3
+```
+
+The webpages and `mbti.audio` continue to run locally. See the guides for explicit submission, API costs, response checks and draft exports.
+
+网页和 `mbti.audio` 仍在本机运行。仅在 Python 或命令行中显式启用复核才会调用模型，具体步骤及费用提示见指南。
 
 ## Python API
 
@@ -118,6 +133,7 @@ The bundled example lasts two bars. Four-bar examples in the guides use a file t
 | API | Use · 用途 |
 | --- | --- |
 | `audio.find_segments`, `audio.transcribe_segment`, `audio.audio_to_midi` | Local recording to candidates, events and MIDI · 录音选段、转录与 MIDI 写回 |
+| `review.prepare_review`, `review.review_audio` | Experimental local preview and optional OpenAI review · 实验性本机预览及可选的 OpenAI 复核 |
 | `read_midi`, `list_tracks`, `encode_midi` | Source ticks, tracks, sparse and time formats · 原始事件、选轨和原有两种编码 |
 | `select_motif`, `encode_motif`, `write_motif` | Four-bar parts, arrays and MIDI · 双声部截取、编码与写回 |
 | `preview_quantization`, `quantize_motif` | Preview and apply grid alignment · 预览逐音差异，按选区或声部贴网格 |

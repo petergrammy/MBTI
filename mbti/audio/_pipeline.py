@@ -97,6 +97,8 @@ class Transcription:
     detector: str
     quiet_to_loud: float | None
     automatic: bool
+    # Optional polyphonic evidence from this window, never part of the frozen Top.
+    upper: tuple[Note, ...] = ()
 
     @property
     def motif(self) -> Motif | None:
@@ -138,6 +140,28 @@ class Transcription:
                 "No supported Top attacks. Review the window before exporting MIDI."
             )
         write_motif(motif, output, top_only=top_only, source_start=self.segment.start)
+
+
+def _upper_candidates(events) -> tuple[Note, ...]:
+    """Keep valid observed alternatives without changing or failing the main decode."""
+    if not isinstance(events, (list, tuple)):
+        return ()
+    valid = []
+    for event in events:
+        try:
+            valid.extend(_notes([event], "Upper"))
+        except ValueError:
+            continue
+
+    # Discard conflicting evidence without shortening or moving any observed note.
+    kept = []
+    last_end = {}
+    for note in sorted(valid, key=lambda n: (n[1], n[0])):
+        pitch, start, end, _ = note
+        if start >= last_end.get(pitch, 0):
+            kept.append(note)
+            last_end[pitch] = end
+    return tuple(kept)
 
 
 @contextmanager
@@ -314,15 +338,16 @@ class AudioEngine:
                 )
                 root = _notes(bass["root"], "Root")
                 origin = bass["root_source"] if root else "empty"
+                upper = bass.get("upper", ())
                 if automatic:
                     part = replace(part, rank=rank_candidate(asdict(part), bass))
             else:
-                root, origin = reference, "reference"
-            ranked.append((part, root, origin, stems))
+                root, origin, upper = reference, "reference", ()
+            ranked.append((part, root, origin, stems, upper))
 
         if automatic:
             ranked.sort(key=lambda item: item[0].rank, reverse=True)
-        best, root, origin, stems = ranked[0]
+        best, root, origin, stems, upper = ranked[0]
         choices = tuple(row[0] for row in ranked) + candidates[len(ranked) :]
         report("lead")
         result = infer(
@@ -337,4 +362,5 @@ class AudioEngine:
             result["detector"],
             result["quiet_to_loud"],
             automatic,
+            upper=_upper_candidates(upper),
         )

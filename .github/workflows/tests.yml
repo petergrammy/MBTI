@@ -23,8 +23,14 @@ jobs:
           python -I -c "import mbti; from mbti.audio.server import pages_directory; assert len(mbti.MODES) == 8 and pages_directory().is_dir()"
       - name: Check API compatibility and offline builds
         run: |
+          python -I -c "from mbti.review import ReviewPlan"
           python -m unittest discover -v
           python web/build.py --check
+      - name: Check the experimental review request with a mock transport
+        if: matrix.python == '3.12'
+        run: |
+          python -m pip install "openai>=2.0,<3"
+          python -m unittest -v tests.test_review_sdk
       - name: Verify the 57-song catalog, MIDI pairs, labels and arrays
         run: |
           python - <<'PY'

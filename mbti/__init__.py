@@ -13,7 +13,7 @@ from .tonality import (
 
 from . import audio
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __all__ = [
     "audio",
     "encode_midi", "list_tracks", "TrackInfo", "SparseEncoding", "TimeEncoding",

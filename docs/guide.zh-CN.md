@@ -1,4 +1,4 @@
-# MBTI 0.4.0 使用指南
+# MBTI 0.5.0 使用指南
 
 [返回首页](../README.md) · [English](guide.en.md) · [中文离线页](../midi-to-c.zh-CN.html)
 
@@ -142,3 +142,48 @@ if result.motif is not None:
 4. 旧对照固定了切点，部分沿用旧 Root。完整自动流程会重新选段，不含逐曲例外、人工稿和确认标签。多声部重叠、强混响、弱起音和自由速度仍需重点复听。
 
 `AudioEngine` 默认在进程内最多缓存 8 条候选列表和转录结果，按录音内容、窗口与参考低音区分。分离波形不写入缓存。传 `cache_size=0` 可禁用，`clear_cache()` 释放缓存及模型。复测使用 Python 3.12、NumPy 1.26.4、SciPy 1.13.1、PyTorch 和 torchaudio 2.9.1、ONNX Runtime 1.24.4、Beat This! 1.1.0、SoundFile 0.14.0、soxr 1.2.0。不同硬件和依赖版本可能有浮点差异。
+
+## OpenAI 候选复核（实验功能）
+
+这一功能用于比较本机转录初稿与模型建议。模型只根据符号化证据判断，不能听见录音。接口和文件回读已通过模拟测试，校订质量及节省的人工工时尚未验证。网页和默认音频接口均不触发云端请求。
+
+### 先在本机查看请求
+
+完成上面的音频模型准备后，在仓库根目录运行。前两条预览命令分别比较自动候选和锁定一个四小节窗口，都不需要 API 密钥。
+
+```bash
+python -m pip install ".[audio,review]"
+python -m mbti.review recording.mp3
+python -m mbti.review recording.mp3 --start 12 --bpm 120
+```
+
+自动模式保留本机首选 A，若有第二候选，再单独转录 B。用 `--start` 搭配 `--bpm` 或 `--end` 可以锁定片段。起止时间以秒为单位。预览输出是可直接检查的请求参数。它包含[提示词](../mbti/review/prompts/review.md)、[决策格式](../mbti/review/prompts/decision.json)、候选排序、节拍特征、检测方式及音符事件。它不含录音、分离音轨、曲名、路径、录音摘要、人工评分或调式标签。音符事件依然包含旋律信息，请只提交允许交给外部服务处理的材料。
+
+### 需要时提交一次
+
+按 [OpenAI 官方指南](https://developers.openai.com/api/docs/quickstart)在本机设置 `OPENAI_API_KEY`，切勿写进网页或提交到仓库。以下命令会调用一次 [Responses API](https://developers.openai.com/api/docs/guides/structured-outputs)，可能产生 API 费用。默认模型为 `gpt-5-mini`，可用 `--model` 选择支持严格结构化输出的模型。默认客户端设置 `store=False` 并关闭自动重试。
+
+```bash
+python -m mbti.review recording.mp3 --send --out comparison
+```
+
+通过 Python 可先预览再明确提交。同一个计划可复用本机计算结果。请使用未占用的输出目录。
+
+```python
+from mbti.review import prepare_review
+
+plan = prepare_review("recording.mp3")
+print(plan.request())
+# 确认本次数据和费用后，再执行下面两行
+# result = plan.submit()
+# result.save("comparison")
+```
+
+也可以用 `from mbti.review import review_audio` 后调用 `review_audio("recording.mp3")` 一次完成本机转录和在线复核。传入自定义 `client` 时，连接地址、重试等由该客户端控制。
+
+### 解读与复听
+
+- 每个编号对应同一窗口的一条完整观测。T 是初稿主旋律，R 是低声部，U 是伴奏中额外检测到的音符。模型选择一个窗口，保留、编辑或弃权。只可删除该窗口内的 T/R，或将该窗口的 U 选入 Top。
+- 本机检查编号、轨道、边界、力度和同音重叠。未知编号、跨段拼接、无效操作及不完整响应都会报错。模型无法直接写音高或时值，两个检测器都漏掉的音符需要人工复听。
+- `baseline.json` 保存冻结初稿。`review.json` 记录候选、提示词版本和决策。`draft.json` 保存待复听稿。非空稿件附同名 MIDI。弃权时只保存初稿和复核记录。输出目录已存在时会拒绝写入。
+- 将两份 JSON 分别载入 MIDI 校订室，配上本机原曲，核对切点和音符。可先锁定同一个片段比较逐音质量，再用自动模式评估选段。所有建议保留待复核状态。

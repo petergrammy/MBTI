@@ -134,13 +134,17 @@ class AudioTests(unittest.TestCase):
 
     def test_automatic_selection_keeps_the_winning_window_together(self):
         self.separate.side_effect = ["first stems", "second stems"]
-        self.bass.side_effect = [dict(root=[]), dict(root=self.root, root_source="bass")]
+        self.bass.side_effect = [
+            dict(root=[], upper=self.root),
+            dict(root=self.root, root_source="bass", upper=self.top),
+        ]
         self.rank.side_effect = [0.6, 0.7]
         result = self.engine.transcribe_segment(self.source)
         self.assertEqual([s.start for s in result.candidates], [8, 0, 16])
         self.assertEqual([s.rank for s in result.candidates], [0.7, 0.6, None])
         self.assertEqual(result.segment, result.candidates[0])
         self.assertEqual(result.root, self.root)
+        self.assertEqual(result.upper, self.top)
         self.lead.assert_called_once_with(self.source, 8, 16, 120, self.models.return_value,
                                           separation="second stems")
         row = result.as_dict()
@@ -148,6 +152,31 @@ class AudioTests(unittest.TestCase):
         self.assertEqual(row["audio"]["selection"], "automatic")
         self.assertTrue(row["needs_review"])
         self.assertNotIn(str(self.base), json.dumps(row, allow_nan=False))
+
+    def test_upper_evidence_preserves_frozen_exports(self):
+        baseline = self.engine.transcribe_segment(self.source, start=0, bpm=120)
+        self.assertEqual(baseline.upper, ())
+        self.engine.clear_cache()
+        # A different observed draft must never be exported in place of Top.
+        self.bass.return_value["upper"] = [list(n) for n in self.root]
+        draft = self.engine.transcribe_segment(self.source, start=0, bpm=120)
+        self.bass.return_value["upper"][0].clear()
+        self.assertEqual(draft.upper, self.root)
+        self.assertEqual(draft.as_dict(), baseline.as_dict())
+        original, revised = io.BytesIO(), io.BytesIO()
+        baseline.write_midi(original)
+        draft.write_midi(revised)
+        self.assertEqual(original.getvalue(), revised.getvalue())
+
+    def test_invalid_optional_evidence_does_not_block_decoding(self):
+        note = self.top[0]
+        malformed = [None, note[:3], (*note[:3], 0), (note[0], -1, note[2], note[3])]
+        self.bass.return_value["upper"] = [note, *malformed, note, *self.top[1:]]
+        result = self.engine.transcribe_segment(self.source, start=0, bpm=120)
+        self.assertEqual(result.upper, self.top)
+        self.bass.return_value["upper"] = None
+        other = self.engine.transcribe_segment(self.source, start=8, bpm=120)
+        self.assertEqual(other.upper, ())
 
     def test_equal_ranks_keep_scan_order(self):
         result = self.engine.transcribe_segment(self.source)
@@ -179,6 +208,7 @@ class AudioTests(unittest.TestCase):
                                                 reference_root=self.root)
         self.assertFalse(result.automatic)
         self.assertEqual((result.root, result.root_source), (self.root, "reference"))
+        self.assertEqual(result.upper, ())
         self.scan.assert_not_called()
         self.bass.assert_not_called()
         self.rank.assert_not_called()
@@ -239,10 +269,11 @@ class AudioTests(unittest.TestCase):
             self.engine.transcribe_segment(self.source, progress=replace_file)
 
     def test_empty_parts_stay_empty(self):
-        self.bass.return_value = dict(root=[])
+        self.bass.return_value = dict(root=[], upper=self.top)
         self.lead.return_value = dict(top=[], detector="empty", quiet_to_loud=None)
         result = self.engine.transcribe_segment(self.source, start=0, bpm=120)
         self.assertEqual((result.root, result.top, result.root_source), ((), (), "empty"))
+        self.assertEqual(result.upper, self.top)
         self.assertIsNone(result.motif)
         self.assertEqual(result.as_dict()["audio"]["status"], "empty_top")
         output = io.BytesIO()
