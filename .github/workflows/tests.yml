@@ -1,0 +1,33 @@
+name: MIDI and offline tools
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and install the wheel
+        run: |
+          python -m pip wheel --no-deps -w dist .
+          python -m pip install dist/*.whl
+          python -I -c "import mbti; assert len(mbti.MODES) == 8"
+      - name: Check API compatibility and offline builds
+        run: |
+          python -m unittest discover -v
+          python web/build.py --check
+      - name: Exercise both offline pages
+        if: matrix.python == '3.12'
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m tests.check_web

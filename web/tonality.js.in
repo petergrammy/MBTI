@@ -1,0 +1,133 @@
+// Shared, deterministic analysis of MIDI events in their original key.
+const Tonality = (() => {
+  'use strict';
+  const steps = @@scale_steps@@;
+  const modes = Object.freeze(Object.keys(steps));
+  const pcs = Array.from({length:12}, (_, i) => i);
+  const zeros = () => Array(12).fill(0);
+  const sum = values => values.reduce((a,b) => a+b, 0);
+  const rounded = n => Math.round(n*1e9)/1e9;
+
+  function scale(tonic, mode) {
+    if (!pcs.includes(tonic) || !modes.includes(mode)) throw new RangeError('Invalid tonic or mode');
+    return steps[mode].map(i => (i+tonic)%12).sort((a,b) => a-b);
+  }
+
+  // Krumhansl–Kessler probe-tone profiles, checked against https://extras.humdrum.org/man/keycor/
+  const profiles = {
+    major:[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],
+    minor:[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17]
+  };
+
+  function centeredUnit(values) {
+    const mean = sum(values)/12;
+    const centered = values.map(n => n-mean);
+    const norm = Math.hypot(...centered);
+    return norm <= mean*1e-10 ? null : centered.map(n => n/norm);
+  }
+
+  // Keep the major/minor baseline separate from the scale compatibility ranking.
+  function keyProfiles(input, roots) {
+    const keys = [];
+    for (const [mode, profile] of Object.entries(profiles)) {
+      const model = centeredUnit(profile);
+      for (const tonic of roots) {
+        const correlation = sum(model.map((weight,i) => weight*input[(i+tonic)%12]));
+        keys.push({tonic, mode, correlation:rounded(correlation)});
+      }
+    }
+    return keys.sort((a,b) => b.correlation-a.correlation);
+  }
+
+  function normalize(vector) {
+    const total = sum(vector);
+    return vector.map(x => total ? x/total : 0);
+  }
+
+  // Clip held notes to the requested window. A held note is not a new attack.
+  function measure(track, start, end, ppq) {
+    const duration = zeros(), attacks = zeros(), endings = zeros();
+    let first = Infinity, last = -Infinity, anchor = 0, count = 0;
+    for (const note of track.notes) {
+      const [pitch, on, off, velocity] = note;
+      if (!Number.isInteger(pitch) || pitch<0 || pitch>127 || velocity===0 ||
+          !Number.isFinite(on) || !Number.isFinite(off)) continue;
+      const span = Math.min(off,end) - Math.max(on,start);
+      if (span<=0) continue;
+      const pc = pitch%12;
+      count++;
+      duration[pc] += span;
+      if (on<first) {first=on; anchor=pc;}
+      if (on>=start) {
+        const beat = on/ppq;
+        const onBeat = Math.abs(beat-Math.round(beat)) < 1/24;
+        attacks[pc] += onBeat ? 1.5 : 1;
+      }
+      if (off<=end && off>=last) {
+        if (off>last) endings.fill(0);
+        endings[pc] += 1;
+        last = off;
+      }
+    }
+    return {duration, attacks, endings, first, anchor, count};
+  }
+
+  function analyze({tracks, ppq=12, start=0, end=Infinity, tonic=null}) {
+    if (!Array.isArray(tracks) || !Number.isFinite(ppq) || ppq<=0 ||
+        !Number.isFinite(start) || !(end===Infinity || Number.isFinite(end)) ||
+        (tonic!==null && !pcs.includes(tonic))) throw new RangeError('Invalid analysis options');
+    const layers = tracks.filter(t => !t.isDrum && !t.percussion)
+      .map(t => measure(t,start,end,ppq)).filter(t => t.count);
+    const histogram = pcs.map(i => sum(layers.map(l => l.duration[i])));
+    const present = pcs.filter(i => histogram[i]>0);
+    const profile = centeredUnit(histogram);
+    const status = !present.length ? 'empty' : !profile ? 'flat' : present.length<5 ? 'limited' : 'ok';
+    const result = {status, present, histogram, candidates:[], keys:[]};
+    if (!present.length) return result;
+
+    // Resolve display ties relative to a real note so transposition does not favour C.
+    const {anchor} = layers.reduce((a,b) => a.first<=b.first ? a : b);
+    const roots = pcs.map(i => (i+anchor)%12);
+    if (profile && present.length>1) result.keys = keyProfiles(profile, roots);
+    if (tonic===null && !result.keys.length) return result;
+
+    const weights = zeros(), center = zeros();
+    for (const layer of layers) {
+      const lengths = normalize(layer.duration);
+      const onsets = normalize(layer.attacks);
+      const finals = normalize(layer.endings);
+      // Reduce a single pedal tone's vote when there are more informative voices.
+      const reliability = Math.min(1, Math.sqrt(lengths.filter(Boolean).length/4));
+      for (const i of pcs) {
+        weights[i] += reliability*(0.75*lengths[i]+0.25*onsets[i]);
+        center[i] += reliability*(0.48*lengths[i]+0.34*onsets[i]+0.18*finals[i]);
+      }
+    }
+    const importance = normalize(weights);
+    const maxCenter = Math.max(...center);
+    for (const root of tonic===null ? roots : [tonic]) {
+      const candidates = modes.map(mode => {
+        const notes = scale(root,mode);
+        const outside = present.filter(i => !notes.includes(i));
+        const missing = notes.filter(i => !present.includes(i));
+        // Equivalent explanations share a score, even if the missing degrees differ.
+        const coverage = sum(notes.map(i => importance[i]));
+        const fit = 0.80*coverage+0.20*(1-outside.length/present.length);
+        const score = tonic===null ? 0.82*fit+0.18*center[root]/maxCenter : fit;
+        return {tonic:root, mode, scale:notes, outside, missing,
+          coverage:rounded(coverage), score:rounded(score)};
+      });
+      for (const c of candidates) {
+        const peers = candidates.filter(other => other.score===c.score && other!==c);
+        c.distinguishing = c.missing.filter(i => peers.some(other => !other.scale.includes(i)));
+      }
+      result.candidates.push(...candidates);
+    }
+    result.candidates.sort((a,b) => b.score-a.score);
+    return result;
+  }
+
+  return Object.freeze({version:'1.1', modes, scale, analyze});
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = Tonality;

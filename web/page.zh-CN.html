@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIDI 归一化工具</title>
+<style>
+:root{color-scheme:light;--paper:#f6f5f0;--ink:#1f2522;--muted:#595f59;--line:#c9ccc3;--accent:#673bc3;--dark:#19221f;--lime:#c7ec87;font:16px/1.55 "DM Sans",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}main{max-width:1064px;margin:0 auto;padding:48px 32px 40px}
+header{padding-bottom:22px;border-bottom:2px solid var(--ink)}h1{font-size:clamp(32px,5vw,53px);letter-spacing:-.05em;margin:0 0 5px;line-height:1.2}p{margin:0;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(255px,.85fr) minmax(0,1.65fr);gap:36px;padding-top:28px}
+label,.label{display:block;font-weight:630;margin-bottom:6px;font-size:14px}select,button,.pick{font:inherit}select{width:100%;background:#fffefa;color:var(--ink);padding:9px 10px;border:1px solid #aeb3a8;border-radius:6px;min-height:42px}
+.field{margin-top:17px}.inline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+button,.pick{cursor:pointer}.pick{display:block;background:#fffefa;border:1px dashed #848c80;border-radius:8px;padding:15px;overflow-wrap:anywhere}
+.pick b{display:block;font-size:16px}.pick small{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:3px}
+.sr{width:1px;height:1px;position:absolute;opacity:0}.sr:focus-visible+.pick,button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.link{background:none;border:0;padding:3px 0;color:var(--accent);font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+button.primary{border:0;border-radius:6px;background:var(--accent);color:white;font-weight:bold;padding:11px 17px}button.primary:disabled{opacity:.46;cursor:default}
+h2{font-size:21px;margin:0;letter-spacing:-.04em}.sub{font-size:13px;color:var(--muted);line-height:1.65}.preview{border-radius:12px;background:var(--dark);color:#f1f3eb;padding:18px;overflow:hidden}
+.preview .inline{margin-bottom:12px}.preview small{color:#c0cbbb;font-size:12px}
+canvas{width:100%;height:232px;display:block}.info{display:flex;flex-wrap:wrap;gap:8px 24px;padding:15px 0;border-bottom:1px solid var(--line)}
+.info div{min-width:63px}.info span{font-size:12px;color:var(--muted);display:block}.info strong{font:600 15px/1.8 ui-monospace,monospace}
+.output{margin:22px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}.error{color:#a0261b;font-weight:600}
+#status{margin:10px 0 0;white-space:pre-line;font-size:13px}#status:empty{display:none}button:disabled.link{opacity:.5}
+#intervalPreview{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:#fffefa;color:var(--ink);max-height:220px;overflow:auto;font:13px/1.55 ui-monospace,monospace}
+@media(max-width:710px){main{padding:26px 17px}.layout{grid-template-columns:1fr;gap:23px}.preview{padding:13px}canvas{height:190px}.field{margin-top:12px}.info{gap:8px 17px}}
+.roll-view{position:relative}
+#playhead{position:absolute;inset:0 auto 22px 40px;width:2px;background:#fff3cf;box-shadow:0 0 5px #1116;pointer-events:none}
+#playhead:before{content:"";position:absolute;left:-4px;top:0;border:5px solid transparent;border-top-color:#fff3cf}
+.transport{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid #3c4942;margin-top:10px;padding-top:12px}
+.transport button{background:transparent;border:1px solid #59675f;color:#f0f4ec;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 10px;font-size:13px;font-weight:620}
+.transport button:enabled:hover{border-color:var(--lime);filter:brightness(1.08)}
+.transport button:disabled,.transport input:disabled{opacity:.52;cursor:default}
+.transport svg{width:15px;height:15px;fill:currentColor}
+#play{background:var(--lime);color:var(--dark);border-color:transparent;min-width:94px}
+#play.playing .triangle,#play:not(.playing) .pause{display:none}
+#time{font:12px ui-monospace,monospace;color:#e3eddc;white-space:nowrap}
+#seek{flex:1;min-width:60px;width:100%;margin:0;cursor:pointer;accent-color:var(--lime);height:25px}
+.repeat{margin:0;display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;color:#e3eddc}
+.repeat input{accent-color:var(--lime);margin:0;width:15px;height:15px}
+.transport :focus-visible{outline:2px solid white;outline-offset:2px}
+#playError:not(:empty){margin-top:10px;font-size:13px;color:#ffce98}
+.credit{font-size:12px;margin-top:10px;color:var(--muted)}.credit a{color:inherit;text-underline-offset:2px}
+@media(max-width:530px),(min-width:711px) and (max-width:874px){#seek{flex-basis:100%;order:-1}#time{margin-left:auto;font-size:11px}.transport{gap:6px}#play{min-width:78px}.transport button{padding:0 7px}}
+</style>
+<style>
+@@styles@@
+</style>
+</head>
+<body>
+<main>
+<header><h1>MIDI 归一到 C</h1><p>指定原曲主音，把旋律转成可用于 Python 的钢琴卷帘数组。</p></header>
+<div class="layout">
+<section aria-label="转换设置">
+<div class="inline"><span class="label">MIDI 文件</span><button class="link" id="example" type="button">试用 D 大调示例</button></div>
+<input class="sr" type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi">
+<label for="file" class="pick"><b id="filename">选择本地文件</b><small>.mid / .midi · 在浏览器内处理</small></label>
+<div id="libraryHost"></div>
+<div class="field"><label for="root">移调所用主音</label><select id="root"></select><p id="shiftHint" class="sub"></p></div>
+<button id="findMode" class="link" type="button" hidden>匹配调式 ↓</button>
+<div class="field"><label for="track">试听与导出音轨</label><select id="track" disabled><option>请先选择 MIDI</option></select></div>
+<div class="field"><label for="mode">导出方式</label><select id="mode"><option value="sparse">sparse · 固定音高行（JSON）</option><option value="time">time · 逐音区间（Python）</option></select></div>
+<div class="field"><label for="resolution">每个四分音符的格数</label><select id="resolution"><option value="4">4 格</option><option value="12">12 格（4/4 每小节 48 格）</option><option value="24">24 格</option><option value="48" selected>48 格（4/4 每小节 192 格）</option></select></div>
+<div class="field" id="encodingField"><label for="encoding">数组格式</label><select id="encoding"><option value="active">二维 · 发声为 1，休止为 0</option><option value="split">三维 · 起音、延音各一层</option></select></div>
+</section>
+<section aria-label="预览和导出">
+<div class="preview"><div class="inline"><h2>卷帘预览</h2><small id="previewRange">等待导入</small></div><div class="roll-view"><canvas aria-label="移调后钢琴卷帘预览" id="roll"></canvas>
+<span id="playhead" hidden></span></div>
+<div class="transport" role="group" aria-label="钢琴试听">
+<button id="play" type="button" disabled>
+<svg viewBox="0 0 16 16" aria-hidden="true"><path class="triangle" d="M3 1 15 8 3 15Z"/><path class="pause" d="M3 2h4v12H3zM10 2h4v12h-4z"/></svg>
+<span id="playText">钢琴播放</span></button>
+<button id="stop" type="button" disabled aria-label="停止并回到开头" title="停止并回到开头">
+<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5"/></svg></button>
+<input id="seek" type="range" aria-label="播放进度" min="0" max="1" value="0" step="any" disabled>
+<span id="time">0:00.0 / 0:00.0</span>
+<label class="repeat"><input type="checkbox" id="loop" disabled>循环</label>
+</div>
+<p id="playError" role="status"></p>
+</div>
+<p class="sub" style="margin-top:10px">导入后自动用钢琴试听，跟随所选音轨和移调设置，保留 MIDI 的速度、力度和原始节奏。</p>
+<div id="motifHost" hidden></div>
+<div id="tonalPanel" hidden></div>
+<div class="info"><div><span>移调半音数</span><strong id="shift">0</strong></div><div><span>音符数</span><strong id="count">—</strong></div><div><span>输出形状</span><strong id="shape">—</strong></div></div>
+<div class="output"><h2>数组导出</h2><button type="button" class="primary" id="download" disabled>下载 JSON</button></div>
+<p class="sub" id="meaning"></p>
+<p class="sub" id="timing"></p>
+<p class="sub">起止点就近量化，短音至少占一格。按键时值取自 MIDI 音符事件，不计延音踏板；跳过通道 10 的鼓。</p>
+<pre id="intervalPreview" aria-label="音符区间预览" hidden></pre>
+<p role="status" id="status"></p>
+</section></div>
+<p class="credit">钢琴采样 · <a href="https://github.com/Tonejs/audio/tree/master/salamander" target="_blank" rel="noopener noreferrer">Salamander Grand Piano</a> · Alexander Holm · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>（已裁剪、调整音量并转为单声道）</p>
+</main>
+<script id="engine">
+"use strict";
+const rootNames = ["C","C♯ / D♭","D","D♯ / E♭","E","F","F♯ / G♭","G","G♯ / A♭","A","A♯ / B♭","B"];
+function shiftToC(root) { return root <= 6 ? -root : 12 - root; }
+
+function readMidi(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let pos = 0, limit = bytes.length;
+  function need(n) { if (pos + n > limit) throw Error("文件提前结束，MIDI 数据不完整。"); }
+  function byte() { need(1); return bytes[pos++]; }
+  function u16() { need(2); const v = view.getUint16(pos); pos += 2; return v; }
+  function u32() { need(4); const v = view.getUint32(pos); pos += 4; return v; }
+  function tag() { need(4); return String.fromCharCode(byte(),byte(),byte(),byte()); }
+  function vlq() {
+    let v = 0;
+    for (let i = 0; i < 4; i++) { const b = byte(); v = v * 128 + (b & 127); if (b < 128) return v; }
+    throw Error("MIDI 中存在无效的变长整数。");
+  }
+  function dataByte() { const b = byte(); if (b >= 128) throw Error("MIDI 事件的数据字节无效。"); return b; }
+  if (tag() !== "MThd") throw Error("请选择标准 MIDI 文件（.mid 或 .midi）。");
+  const headerSize = u32();
+  if (headerSize < 6) throw Error("MIDI 文件头不完整。");
+  need(headerSize);
+  const format = u16(), trackCount = u16(), ppq = u16();
+  if (format > 1) throw Error("此工具支持同步播放的 MIDI 格式 0 和 1。");
+  if (!trackCount || (format === 0 && trackCount !== 1)) throw Error("MIDI 音轨数量无效。");
+  if (!ppq || (ppq & 32768)) throw Error("此文件按 SMPTE 时间码计时，需先另存为按节拍计时的 MIDI。");
+  pos = 8 + headerSize;
+  const groups = [], decoder = new TextDecoder();
+  const tempos = new Map([[0,500000]]); // microseconds per quarter, default 120 BPM
+  const meters = new Map([[0, {tick:0, numerator:4, denominator:4}]]);
+  let readTracks = 0, repaired = 0, endTick = 0;
+  while (readTracks < trackCount) {
+    limit = bytes.length;
+    const kind = tag(), size = u32(); need(size);
+    const end = pos + size;
+    if (kind !== "MTrk") { pos = end; continue; }
+    readTracks++; limit = end;
+    let tick = 0, running = 0, name = "";
+    const active = new Map(), channels = new Map();
+    function finish(key, {start, velocity}) {
+      const channel = key >> 7;
+      if (!channels.has(channel)) channels.set(channel, []);
+      channels.get(channel).push({pitch:key & 127, start, end:tick, velocity});
+    }
+    function release(key) {
+      const pending = active.get(key);
+      if (!pending) return;
+      finish(key, pending.starts[pending.next++]);
+      if (pending.next === pending.starts.length) active.delete(key);
+    }
+    function flush(channel) {
+      for (const [key, pending] of active) {
+        if (channel !== null && (key >> 7) !== channel) continue;
+        for (let j = pending.next; j < pending.starts.length; j++) {
+          finish(key, pending.starts[j]); if (channel === null) repaired++;
+        }
+        active.delete(key);
+      }
+    }
+    while (pos < end) {
+      tick += vlq();
+      need(1);
+      let status = bytes[pos];
+      if (status >= 128) { pos++; running = status < 240 ? status : 0; }
+      else { if (!running) throw Error("MIDI 事件缺少状态字节。"); status = running; }
+      if (status === 255) {
+        const type = byte(), len = vlq(); need(len);
+        if (type === 3 && !name) name = decoder.decode(bytes.subarray(pos, pos+len)).replace(/\0/g,"").trim();
+        if (type === 0x51 && len === 3) {
+          const micros = (bytes[pos] << 16) | (bytes[pos+1] << 8) | bytes[pos+2];
+          if (micros) tempos.set(tick, micros);
+        }
+        if (type === 0x58 && len >= 2 && bytes[pos] > 0 && bytes[pos+1] <= 7) {
+          meters.set(tick, {tick, numerator:bytes[pos], denominator:2 ** bytes[pos+1]});
+        }
+        pos += len;
+        if (type === 47) break;
+      } else if (status === 240 || status === 247) {
+        const len = vlq(); need(len); pos += len;
+      } else if (status < 240) {
+        const op = status >> 4, channel = status & 15, a = dataByte();
+        const b = op === 12 || op === 13 ? 0 : dataByte();
+        if (channel === 9) continue;
+        const key = (channel << 7) + a;
+        if (op === 9 && b > 0) {
+          if (!active.has(key)) active.set(key,{starts:[],next:0});
+          active.get(key).starts.push({start:tick,velocity:b});
+        } else if (op === 8 || (op === 9 && b === 0)) release(key);
+        else if (op === 11 && (a === 120 || a === 123)) flush(channel);
+      } else throw Error("文件中包含不支持的 MIDI 事件。");
+    }
+    flush(null);
+    endTick = Math.max(endTick,tick);
+    for (const [channel, notes] of channels) {
+      groups.push({name:name || "未命名", track:readTracks, channel:channel+1, notes, endTick:tick});
+    }
+    pos = end;
+  }
+  return {ppq, groups, repaired, endTick, tempos:[...tempos].sort((a,b)=>a[0]-b[0]), meters:Array.from(meters.values()).sort((a,b)=>a.tick-b.tick)};
+}
+
+function stepsThroughLastBar(midi, endTick, grid) {
+  let meter = midi.meters[0];
+  for (const next of midi.meters) {
+    if (next.tick > endTick) break;
+    meter = next;
+  }
+  const ticksPerBar = midi.ppq * 4 * meter.numerator / meter.denominator;
+  const bars = Math.ceil((endTick - meter.tick) / ticksPerBar);
+  return Math.max(1, Math.round((meter.tick + bars*ticksPerBar) * grid / midi.ppq));
+}
+
+function makeRoll(midi, choice, root, grid, mode = "sparse") {
+  const shift = shiftToC(root), rows = Array.from({length:128},()=>[]);
+  const groups = choice === "all" ? midi.groups : [midi.groups[Number(choice)]];
+  const trackEnd = choice === "all" ? midi.endTick : groups[0].endTick;
+  const paddedLength = mode === "time" ? stepsThroughLastBar(midi,trackEnd,grid) : null;
+  let length = paddedLength ?? 0, count = 0, low = 127, high = 0;
+  for (const group of groups) {
+    for (const note of group.notes) {
+      const pitch = note.pitch + shift;
+      if (pitch < 0 || pitch > 127) throw Error("移调超出 MIDI 音高 0–127 的范围。请调整原文件的八度或选择单独音轨。");
+      const roundedStart = Math.round(note.start * grid / midi.ppq);
+      const start = paddedLength === null ? roundedStart : Math.min(roundedStart, paddedLength-1);
+      const end = Math.max(start+1, Math.round(note.end * grid / midi.ppq));
+      rows[pitch].push([start,end]);
+      length = Math.max(length,end); low = Math.min(low,pitch); high = Math.max(high,pitch); count++;
+    }
+  }
+  if (!count) throw Error("没有可以导出的有音高音符。");
+  return {rows,length,count,low,high,grid};
+}
+
+function timeIntervals(roll) {
+  return roll.rows.slice(roll.low,roll.high+1).reverse()
+    .map(notes=>notes.slice().sort((a,b)=>a[0]-b[0] || a[1]-b[1]));
+}
+
+function intervalLine(notes) {
+  return "    [" + notes.map(([start,end])=>"[" + start + ", " + end + "]").join(", ") + "],";
+}
+
+function timePython(roll) {
+  const intervals = timeIntervals(roll);
+  return [
+    "# 行从上到下，每行降低一个半音，保留音域内的空行。",
+    "# 第 row 行的 MIDI 音高为 top_midi - row。",
+    "# 每个 [start, end] 表示一个独立音符，含起点，不含终点。",
+    "top_midi = " + roll.high,
+    "steps_per_quarter = " + roll.grid,
+    "n_steps = " + roll.length,
+    "",
+    "intervals = [",
+    ...intervals.map(intervalLine),
+    "]",
+    "",
+    "# motif[通道][音高行][时间格]，形状为 2 × " + intervals.length + " × " + roll.length + "。",
+    "# 通道 0 记录起音，通道 1 记录起音之后的延音。",
+    "motif = [[[0] * n_steps for _ in intervals] for _ in range(2)]",
+    "",
+    "for row, notes in enumerate(intervals):",
+    "    for start, end in notes:",
+    "        motif[0][row][start] = 1",
+    "        motif[1][row][start + 1:end] = [1] * (end - start - 1)",
+    ""
+  ].join("\n");
+}
+function renderRow(intervals,length,layer) {
+  const arr = new Uint8Array(length);
+  for (const [s,e] of intervals) {
+    if (layer === "onset") arr[s] = 1;
+    else arr.fill(1, layer === "hold" ? s+1 : s, e);
+  }
+  return arr;
+}
+
+function toJsonBlob(roll, split) {
+  const parts = [];
+  if (split) parts.push("[\n");
+  const layers = split ? ["onset","hold"] : ["active"];
+  layers.forEach((layer,i) => {
+    if (i) parts.push(",\n");
+    parts.push("[\n");
+    roll.rows.forEach((notes,p) => {
+      const row = renderRow(notes,roll.length,layer);
+      parts.push((p ? ",\n[" : "[") + row.join(",") + "]");
+    });
+    parts.push("\n]");
+  });
+  if (split) parts.push("\n]");
+  return new Blob(parts,{type:"application/json"});
+}
+</script>
+<script id="pianoBank" type="application/json">
+@@bank.json@@
+</script>
+<script id="piano">
+@@player.js@@
+</script>
+<script id="interface">
+"use strict";
+const $ = id => document.getElementById(id);
+const controls = ["root","track","resolution","encoding"];
+const gridByMode = {sparse:"48", time:"12"};
+let midi = null, currentRoll = null, basename = "", requestNumber = 0;
+rootNames.forEach((n,i) => $("root").add(new Option(n,String(i))));
+function message(value, error = false) { $("status").textContent = value; $("status").className = error ? "error" : "sub"; }
+const piano = createPiano();
+let performanceData = null, playbackKey = "", previewBeat = 0;
+const pageBeats = 16;
+function movePlayhead(beat) {
+  const page = Math.floor(previewBeat / pageBeats);
+  const end = currentRoll ? Math.max(currentRoll.length / currentRoll.grid, performanceData?.beats || 0) : 0;
+  previewBeat = Math.max(0, Math.min(beat, end - 1e-7));
+  if (page !== Math.floor(previewBeat / pageBeats)) draw();
+  else paintCursor();
+}
+function paintCursor() {
+  const line = $("playhead");
+  line.hidden = !currentRoll || !performanceData;
+  if (line.hidden) return;
+  const total = Math.max(currentRoll.length / currentRoll.grid, performanceData.beats);
+  const start = Math.floor(previewBeat / pageBeats) * pageBeats;
+  const fraction = Math.min(1,(previewBeat-start)/Math.max(0.001, Math.min(pageBeats,total-start)));
+  line.style.left = (40 + fraction * ($("roll").clientWidth - 42)) + "px";
+}
+function draw() {
+  const canvas = $("roll"), ctx = canvas.getContext("2d");
+  const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w*ratio); canvas.height = Math.round(h*ratio); ctx.scale(ratio,ratio);
+  const r = currentRoll, grid = r ? r.grid : 48;
+  const first = Math.floor(previewBeat / pageBeats) * pageBeats * grid;
+  const full = r ? Math.max(r.length, (performanceData?.beats || 0)*grid) : grid*8;
+  const length = Math.max(1,Math.min(full-first, grid*pageBeats));
+  let lo = 127, hi = 0;
+  if (r) for (let p=0;p<128;p++) if (r.rows[p].some(([s,e])=>e>first && s<first+length)) { lo = Math.min(lo,p); hi = Math.max(hi,p); }
+  if (lo > hi) { lo=60; hi=72; }
+  lo = Math.max(0,lo-2); hi = Math.min(127,hi+2);
+  const left=40, bottom=22, gw=Math.max(1,w-left), gh=h-bottom, rh=gh/(hi-lo+1);
+  const chroma=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  canvas.rollBounds = {hi, left, first, length, gh, gw, rh};
+  ctx.font="11px ui-monospace,monospace"; ctx.textBaseline="middle";
+  for (let p=lo;p<=hi;p++) {
+    const y=(hi-p)*rh;
+    ctx.fillStyle=[1,3,6,8,10].includes(p%12)?"#1d2824":"#24302a";
+    ctx.fillRect(left,y,gw,rh);
+    if (p%12===0 || (p%12===7 && rh>8)) {
+      ctx.fillStyle="#bdc8ba"; ctx.fillText(chroma[p%12]+String(Math.floor(p/12)-1),1,y+rh/2);
+      ctx.fillStyle="#37463a"; ctx.fillRect(left,y+rh-1,gw,1);
+    }
+  }
+  for (let col=0;col<length;col+=grid/2) {
+    const x=left+col/length*gw;
+    ctx.fillStyle=col%grid===0?"#4b5b4b":"#304036"; ctx.fillRect(x,0,1,gh);
+    if (col%grid===0) {ctx.fillStyle="#c4cdbe";ctx.fillText(String(1+(first+col)/grid),x+3,h-10);}
+  }
+  if (r) {
+    for (let p=lo;p<=hi;p++) for (const [s,e] of r.rows[p]) {
+      if (s>=first+length || e<=first) continue;
+      const begin=Math.max(0,s-first), x=left+begin/length*gw, y=(hi-p)*rh;
+      ctx.fillStyle=window.modeSite?.color(p,s,e) ?? "#c7ec87"; ctx.fillRect(x,y+.5,Math.max(1,(Math.min(e-first,length)-begin)/length*gw-.7),Math.max(1,rh-1));
+    }
+  } else {
+    const text="导入 MIDI 后显示音符";
+    ctx.font="14px sans-serif";
+    const tw=ctx.measureText(text).width;
+    ctx.fillStyle="#19221f";ctx.fillRect(left+(gw-tw)/2-10,gh/2-15,tw+20,30);
+    ctx.fillStyle="#c6d2c1";ctx.fillText(text,left+(gw-tw)/2,gh/2);
+  }
+  const range = (first/grid+1) + "–" + Math.ceil((first+length)/grid);
+  $("previewRange").textContent = r ? "第 " + range + " 拍" : "等待导入";
+  paintCursor();
+}
+function update(autoplay = false) {
+  const mode=$("mode").value, isTime=mode==="time";
+  const root=Number($("root").value), delta=shiftToC(root), split=$("encoding").value==="split";
+  gridByMode[mode]=$("resolution").value;
+  $("encodingField").hidden=isTime;
+  $("download").textContent=isTime?"下载 Python":"下载 JSON";
+  $("example").textContent=isTime?"试用两小节区间示例":"试用 D 大调示例";
+  $("intervalPreview").hidden=true;
+  $("shift").textContent=delta>0?"+"+delta:String(delta);
+  $("shiftHint").textContent=rootNames[root]+" → C · "+(delta===0?"保留原音高":delta>0?"整体升高 "+delta+" 个半音":"整体降低 "+(-delta)+" 个半音");
+  if (isTime) {
+    $("meaning").textContent="intervals 从最高音排到最低音，每行相差一个半音，空行保留。[start, end] 含起点、不含终点。运行导出的 Python 即可得到起音、延音双通道 motif。";
+  } else {
+    $("meaning").textContent=split?"数组顺序 [层][MIDI 音高][时间格]。第 0 层标起音，第 1 层标同一音符起音后的持续格。音高从 0 到 127。":"数组顺序 [MIDI 音高][时间格]。行号 0–127 对应归一后的 MIDI 音高，中央 C 为第 60 行（从 0 起算）。";
+  }
+  $("timing").textContent=isTime?"时间从曲首起算，保留所选轨道的尾部休止，按 MIDI 拍号补齐末小节；缺少拍号时采用 4/4。":"列从曲首起算，保留开头休止，截止于所选音轨的最后一次松键。";
+  currentRoll=null; $("download").disabled=true; $("count").textContent="—";$("shape").textContent="—";
+  if (midi) {
+    try {
+      const r = makeRoll(midi,$("track").value,root,Number($("resolution").value),mode);
+      currentRoll=r; $("count").textContent=String(r.count);
+      if (isTime) {
+        const intervals=timeIntervals(r);
+        $("shape").textContent="2 × "+intervals.length+" × "+r.length;
+        const lines=intervals.slice(0,25).map(notes=>notes.length<=8 ? intervalLine(notes) : intervalLine(notes.slice(0,8))+"  # …");
+        if (intervals.length>25) lines.push("    # …");
+        $("intervalPreview").textContent=["intervals = [",...lines,"]"].join("\n");
+        $("intervalPreview").hidden=false;
+      } else {
+        $("shape").textContent=(split?"2 × ":"")+"128 × "+r.length;
+        const bytes = (split?2:1)*128*(2*r.length+4);
+        if (bytes > 160*1024*1024) throw Error("预计 JSON 超过 160 MiB。请降低每拍格数或缩短 MIDI 后导出。");
+      }
+      $("download").disabled=false;
+      message(midi.repaired?"文件中有 "+midi.repaired+" 个缺少松键事件的音符，已在各自轨末结束。":"");
+    } catch (e) { message(e.message,true); }
+  }
+  const key = currentRoll ? midi.sourceHash + "/" + $("track").value + "/" + root : "";
+  if (playbackKey !== key || autoplay) {
+    playbackKey = key;
+    performanceData = currentRoll ? makePerformance(midi, $("track").value, delta) : null;
+    piano.load(performanceData, autoplay);
+  }
+  window.modeSite?.refresh();
+  window.motifSite?.refresh();
+  draw();
+}
+async function digest(bytes) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), v=>v.toString(16).padStart(2,"0")).join("");
+}
+async function install(bytes, filename) {
+  const id=requestNumber;
+  const parsed=readMidi(bytes);
+  parsed.sourceHash=await digest(bytes);
+  if (id===requestNumber) showScore(parsed, filename, true);
+}
+function showScore(parsed, filename, autoplay=false) {
+  if (!parsed.groups.length) throw Error("文件中没有有音高的音符。通道 10 的打击乐已跳过。");
+  midi=parsed; basename=filename.replace(/\.(midi|mid)$/i,"");
+  $("filename").textContent=filename; $("track").replaceChildren();
+  $("track").add(new Option("合并全部有音高的音轨","all"));
+  parsed.groups.forEach((g,i)=>$("track").add(new Option("轨 "+g.track+" · "+g.name+" · 通道 "+g.channel,String(i))));
+  $("track").disabled=false; update(autoplay);
+}
+function clear() {
+  window.motifSite?.closeLibrary();
+  midi=null; currentRoll=null; basename="";
+  $("filename").textContent="选择本地文件"; $("track").replaceChildren(new Option("请先选择 MIDI"));
+  $("track").disabled=true; message(""); update();
+}
+$("file").addEventListener("change", async () => {
+  const file=$("file").files[0]; if (!file) return;
+  $("file").value="";
+  const id=++requestNumber; clear(); $("filename").textContent=file.name;
+  try {
+    const data=new Uint8Array(await file.arrayBuffer());
+    if (id===requestNumber) await install(data,file.name);
+  } catch (e) { if (id===requestNumber) message(e.message,true); }
+});
+$("example").addEventListener("click",()=>{
+  requestNumber++; clear(); $("file").value=""; $("root").value="2";
+  if ($("mode").value==="time") {
+    $("resolution").value="12";
+    const bytes=Uint8Array.from(atob("TVRoZAAAAAYAAAABAGBNVHJrAAABJACQRloAkE1aGIBNABiARgAAkEZaAJBWWhiAVgAAkE1aGIBGAACATQAAkE1aGIBNAACQRloAkFZaGIBWABiARgAAkEVaAJBMWhiATAAYgEUAAJBVWhiAVQAYkEVaAJBMWhiATAAAkExaGIBFAACATAAYkEVaAJBIWhiASAAAkElaGIBFAACASQAAkD5aAJBKWhiASgAYgD4AAJA+WgCQSloAkFZaGIBKAACAVgAAkEpaGIA+AACASgAAkEpaGIBKAACQPloAkEpaGIBKABiAPgAAkEFaAJBIWhiASAAYgEEAAJBIWgCQTVoYgEgAAIBNABiQQVoAkEhaGIBIAACQUVoYgEEAAIBRABiQQVoAkE1aGIBNAACQT1oYgEEAAIBPAAD/LwA="),c=>c.charCodeAt(0));
+    install(bytes,"两小节区间示例.mid").catch(e=>message(e.message,true));
+    return;
+  }
+  const bytes=Uint8Array.from(atob("TVRoZAAAAAYAAAABAGBNVHJrAAAAVACQPmBggD4AAJBCYDCAQgAAkEVgMIBFAACQSWBggEkAAJBFYGCARQAAkEdgMIBHAACQRWAwgEUAAJBCYGCAQgAAkEBgYIBAAACQPmBggD4AAP8vAA=="),c=>c.charCodeAt(0));
+  install(bytes,"示例_D大调.mid").catch(e=>message(e.message,true));
+});
+for (const c of controls) $(c).addEventListener("change", () => update());
+$("mode").addEventListener("change",()=>{
+  $("resolution").value=gridByMode[$("mode").value];
+  update();
+});
+$("download").addEventListener("click",()=>{
+  if (!currentRoll || $("download").disabled) return;
+  const split=$("encoding").value==="split";
+  try {
+    const isTime=$("mode").value==="time";
+    const blob=isTime ? new Blob([timePython(currentRoll)],{type:"text/plain;charset=utf-8"}) : toJsonBlob(currentRoll,split);
+    const url=URL.createObjectURL(blob);
+    const label=($("track").value==="all")?"all":"track"+midi.groups[Number($("track").value)].track+"-ch"+midi.groups[Number($("track").value)].channel;
+    const link=document.createElement("a"); link.href=url;
+    const tonics=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+    const suffix=isTime?"time.py":(split?"onset-hold":"active")+".json";
+    link.download=basename+"_"+tonics[Number($("root").value)]+"-to-C_"+label+"_"+currentRoll.grid+"spq_"+suffix;
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
+  } catch(e) { message("导出失败。"+e.message,true); }
+});
+window.addEventListener("resize",draw); update();
+</script>
+<script>
+@@modules@@
+</script>
+</body>
+</html>

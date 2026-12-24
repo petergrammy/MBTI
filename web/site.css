@@ -1,0 +1,15 @@
+#tonalPanel{margin-top:14px;min-width:0;scroll-margin-block:18px}
+#tonalPanel[hidden],#findMode[hidden],#keyLegend:empty{display:none}
+#findMode{margin-top:3px;text-decoration:none;background:#eae2ff;padding:4px 9px;border-radius:6px}
+#findMode:hover{background:#ded1ff}
+#keyLegend{color:#c5e8fc;font-size:12px;margin-top:3px}
+#roll.pick-tonic{cursor:crosshair;outline:2px solid #76ddff;outline-offset:2px}
+#tonalPanel .keyScope{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+#tonalPanel .keyScope label{margin:0;min-width:0}
+#tonalPanel .keyScope input,#tonalPanel .keyScope button{width:68px;min-height:30px;padding:4px 7px;font:inherit;background:white;color:var(--ink);border:1px solid var(--line);border-radius:6px}
+#tonalPanel .keyScope button{width:auto}
+#tonalPanel .keyScope button:hover{border-color:var(--accent)}
+#tonalPanel .keyScope small{font-size:12px;line-height:1.5;overflow-wrap:anywhere;color:var(--muted)}
+#tonalPanel .tm-controls select{width:auto;max-width:100%;min-height:30px}
+#tonalPanel .tm-controls label{margin-bottom:0}
+#tonalPanel .tm-panel button{min-width:0}

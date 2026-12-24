@@ -1,6 +1,12 @@
 # MBTI
 
-MIDI-Based Tokenization Initiative
+MIDI-Based Tokenization Initiative · 0.2.0
+
+[English guide](docs/guide.en.md) · [中文指南](docs/guide.zh-CN.md) · [Python API](#python-api)
+
+**New in 0.2.0** — Read original MIDI events, separate Root and Top, encode four bars with velocity, open a local catalog, and review eight possible modes per tonic. Both HTML downloads include the same offline analysis tools.
+
+**0.2.0 新增功能**　读取原始事件和四小节曲库，分开保存 Root 和 Top、全音域起音与延续、力度。中英文离线页支持选主音、多调式确认、导入导出及双轨 MIDI 下载。
 
 ## MIDI to C · MIDI 归一到 C
 
@@ -72,4 +78,38 @@ for path, tonic in [(Path("two-bar.mid"), "D")]:
     encode_midi(path, tonic=tonic, mode="time").save(output / (path.stem + ".py"))
 ```
 
-Run the regression tests from the repository root with `python -m unittest -v test_mbti`.
+## Four bars and tonality · 四小节与调式
+
+```python
+from mbti import read_midi, analyze_tonality
+
+score = read_midi("two-bar.mid")
+result = analyze_tonality(score)
+print(result["candidates"][:3])
+print(analyze_tonality(score, tonic="D")["compatibleModes"])
+```
+
+The bundled example lasts two bars. Four-bar examples in the guides use a file that you supply. A candidate score ranks possibilities. Only a user decision confirms a tonic or a mode. Keep your recordings, catalogs and saved decisions on your own device.
+
+内置示例只有两小节，可用于调式分析。四小节功能请按指南导入自己的文件。算法排名仅供参考，指定主音后会预选所有无外音的调式，允许改选或只确认主音。仓库和安装包均不附带研究曲库。
+
+| API | Use · 用途 |
+| --- | --- |
+| `read_midi`, `list_tracks`, `encode_midi` | Source ticks, tracks, sparse and time formats · 原始事件、选轨和原有两种编码 |
+| `select_motif`, `encode_motif`, `write_motif` | Four-bar parts, arrays and MIDI · 双声部截取、编码与写回 |
+| `analyze_tonality`, `confirm_tonality`, `normalize_tonality` | Rank, confirm and restore decisions · 排序、人工确认与旧版标签迁移 |
+| `open_library`, `validate_library` | Catalog JSON, directory or ZIP · 曲库读取、分轨与数组校验 |
+
+## Development · 开发与验证
+
+```bash
+python -m unittest discover -v
+python web/build.py
+python web/build.py --check
+```
+
+The builder uses the standard library, renders both pages, and embeds the shared scale definitions from [scales.json](mbti/scales.json). To exercise the offline pages, install Playwright and Chromium and run `python -m tests.check_web`. Add `--catalog /path/to/曲目.json` to compare a local catalog with Python. No browser dependencies are required by the package.
+
+网页构建使用 Python 标准库。运行 `python web/build.py` 会同时更新仓库根目录的两份 HTML。浏览器测试需另装 Playwright 和 Chromium，可用 `python -m tests.check_web` 运行。
+
+Piano samples · 钢琴采样　[Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The existing offline bank is trimmed, levelled and resampled to mono. 已裁剪、调整音量并转换为单声道。
