@@ -1,121 +1,23 @@
-"""Encode Standard MIDI Files using the MBTI browser tool's two representations."""
+"""Legacy sparse and time encodings for arbitrary-length MIDI files."""
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import re
-from collections import defaultdict, deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import BinaryIO, Iterator, Literal, TextIO, Union
+from typing import Iterator, Literal, TextIO, Union
 
-import mido
 import numpy as np
 
-__all__ = ["encode_midi", "list_tracks", "TrackInfo", "SparseEncoding", "TimeEncoding"]
-Source = Union[str, os.PathLike, bytes, BinaryIO]
+from .midi import Score, Source, read_midi
+
 PitchRows = list[list[list[int]]]
-
-
-@dataclass(frozen=True)
-class TrackInfo:
-    """A pitched track/channel pair. Both identifiers start at one."""
-
-    track: int
-    channel: int
-    name: str
-    note_count: int
-
-
-@dataclass
-class _Score:
-    ppq: int
-    notes: dict[tuple[int, int], list[tuple[int, int, int]]]
-    names: dict[int, str]
-    ends: dict[int, int]
-    meters: dict[int, tuple[int, int]]
-    repaired: int = 0
-
-
-def _read_score(source: Source) -> _Score:
-    if isinstance(source, bytes):
-        source = io.BytesIO(source)
-    if hasattr(source, "read"):
-        file = mido.MidiFile(file=source)
-    else:
-        file = mido.MidiFile(filename=os.fspath(source))
-    if file.type == 0 and len(file.tracks) != 1:
-        raise ValueError("Format 0 MIDI must contain exactly one track.")
-    if file.type not in (0, 1) or file.ticks_per_beat <= 0 or not file.tracks:
-        raise ValueError("Expected a beat-timed Standard MIDI File (format 0 or 1).")
-
-    score = _Score(file.ticks_per_beat, {}, {}, {}, {0: (4, 4)})
-    for track_id, messages in enumerate(file.tracks, 1):
-        pending = defaultdict(deque)
-        tick = 0
-
-        def release(key: tuple[int, int]) -> None:
-            channel, pitch = key
-            start = pending[key].popleft()
-            score.notes.setdefault((track_id, channel + 1), []).append((pitch, start, tick))
-            if not pending[key]:
-                del pending[key]
-
-        for msg in messages:
-            tick += msg.time
-            if msg.type == "end_of_track":
-                break
-            if msg.type == "time_signature" and msg.numerator > 0 and msg.denominator <= 128:
-                score.meters[tick] = (msg.numerator, msg.denominator)
-            if msg.type == "track_name" and not score.names.get(track_id):
-                # Mido's default latin1 decoding preserves bytes for UTF-8 track names.
-                name = msg.name.encode("latin1").decode("utf-8", errors="replace")
-                score.names[track_id] = name.replace("\0", "").strip()
-            if getattr(msg, "channel", 9) == 9:
-                continue
-            if msg.type in ("note_on", "note_off"):
-                key = (msg.channel, msg.note)
-                if msg.type == "note_on" and msg.velocity:
-                    pending[key].append(tick)
-                elif key in pending:
-                    release(key)
-            elif msg.type == "control_change" and msg.control in (120, 123):
-                for key in list(pending):
-                    if key[0] == msg.channel:
-                        while key in pending:
-                            release(key)
-        score.ends[track_id] = tick
-        for key in list(pending):
-            score.repaired += len(pending[key])
-            while key in pending:
-                release(key)
-    return score
-
-
-def _read(source: Source) -> _Score:
-    try:
-        return _read_score(source)
-    except FileNotFoundError:
-        raise
-    except (EOFError, IndexError, OSError) as exc:
-        if isinstance(exc, OSError) and exc.errno is not None:
-            raise
-        raise ValueError("Incomplete or invalid MIDI data.") from exc
-
-
-def list_tracks(source: Source) -> list[TrackInfo]:
-    """List pitched track/channel pairs available for selection."""
-    score = _read(source)
-    return [
-        TrackInfo(track, channel, score.names.get(track) or "Untitled", len(notes))
-        for (track, channel), notes in sorted(score.notes.items())
-    ]
 
 
 def _shift_to_c(tonic: str) -> int:
@@ -133,9 +35,12 @@ def _nearest(numerator: int, denominator: int) -> int:
     return (2 * numerator + denominator) // (2 * denominator)
 
 
-def _bar_end(score: _Score, tick: int, grid: int) -> int:
-    meter_tick = max(t for t in score.meters if t <= tick)
-    beats, denominator = score.meters[meter_tick]
+def _bar_end(score: Score, tick: int, grid: int) -> int:
+    # Keep the original exporter's fallback for malformed signatures.
+    meter_tick = max((t for t, (n, d) in score.meters.items()
+                      if t <= tick and n > 0 and d <= 128), default=None)
+    beats, denominator = score.meters.get(meter_tick, (4, 4))
+    meter_tick = meter_tick or 0
     bar = Fraction(4 * score.ppq * beats, denominator)
     bars = ceil((tick - meter_tick) / bar)
     steps = (meter_tick + bars * bar) * grid / score.ppq
@@ -260,7 +165,7 @@ def encode_midi(source: Source, *, tonic: str = "C", mode: Literal["sparse", "ti
     if channel is not None and (type(channel) is not int or not 1 <= channel <= 16):
         raise ValueError("channel must be a 1-based channel number in 1..16.")
     shift = _shift_to_c(tonic)
-    score = _read(source)
+    score = read_midi(source)
     chosen = [(t, notes) for (t, c), notes in score.notes.items()
               if (track is None or t == track) and (channel is None or c == channel)]
     if not chosen:
@@ -274,7 +179,7 @@ def encode_midi(source: Source, *, tonic: str = "C", mode: Literal["sparse", "ti
     length = padded
     rows: PitchRows = [[] for _ in range(128)]
     for _, notes in chosen:
-        for pitch, on, off in notes:
+        for pitch, on, off, _ in notes:
             pitch += shift
             if not 0 <= pitch <= 127:
                 raise ValueError("Transposition would move a note outside MIDI pitch range 0..127.")
