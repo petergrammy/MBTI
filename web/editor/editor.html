@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="@@lang@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[Motif · MIDI 校订室|Motif · MIDI Editor]]</title>
+<style>@@styles@@</style>
+</head>
+<body>
+<header>
+  <div class="brand"><button id="menu" title="[[隐藏或展开曲库|Show or hide library]]" aria-label="[[切换曲库|Toggle library]]">
+    <svg class="mark" viewBox="0 0 30 30"><path d="M3 6h11M4 15h4m5 0h12M7 24h12M21 6h5"/></svg>
+    <span>Motif <span class="thin">/</span>[[ MIDI 校订室| MIDI Editor]]</span>
+  </button><span id="saved" role="status">[[本地草稿|Local drafts]]</span></div>
+  <div class="group">
+    <button id="back" hidden>← [[返回|Back]]</button>
+    <button id="applyEditor" hidden>[[应用并返回|Apply & return]]</button>
+    <button id="open">[[打开文件|Open]]</button>
+    <button id="help">[[用法|Help]]<span class="wide">　?</span></button>
+    <button id="backup" disabled>[[备份与导入|Backup]]</button>
+    <button id="export" disabled class="bright"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>[[导出 MIDI|Export MIDI]]</button>
+  </div>
+</header>
+<section id="welcome">
+  <div class="intro">
+    <div class="eyebrow">MOTIF　/　MIDI</div>
+    <h1>[[校订四小节动机|Edit a four-bar motif]]</h1>
+    <p>[[打开 MIDI、曲库或校订备份，编辑 Top 和 Root。可另选原曲，与 MIDI 同步对照。|Open a MIDI, a catalog or a backup. Edit Top and Root, then compare them with an optional recording.]]</p>
+    <div class="group"><button class="primary" id="startOpen">[[选择文件|Choose file]]</button><small>[[或拖到这里|or drop it here]]</small></div>
+    <small>[[4/4 拍 · 每拍 12 格 · 文件仅在本机处理|4/4 time · 12 steps per beat · Files stay on your device]]</small>
+  </div>
+</section>
+<div id="app" hidden>
+  <aside>
+    <div class="panelhead">
+      <div class="spread libraryHead"><h2>[[曲库|Library]]</h2><span id="progress" role="status"></span></div>
+      <div class="progress"><i></i></div>
+      <input id="search" type="search" placeholder="[[搜索曲名、艺人或编号|Find title, artist or ID]]" aria-label="[[搜索曲名、艺人或编号|Find title, artist or ID]]">
+      <select id="filter" aria-label="[[筛选校订状态|Filter by progress]]"><option value="all">[[全部状态|All statuses]]</option><option value="active">[[已修改|Edited]]</option><option value="todo">[[未完成|Unfinished]]</option><option value="done">[[已完成|Done]]</option><option value="priority">[[优先复听|Review first]]</option><option value="changed">[[上次调整过切点|Changed excerpt]]</option></select>
+      <div class="ratingControls">
+        <select id="ratingFilter" aria-label="[[按首轮评分筛选|Filter by rating]]"></select>
+        <button id="rating90" type="button" aria-pressed="false">[[只看 90 分|Only 90]]</button>
+      </div>
+      <select id="phoneList" aria-label="[[选择曲目|Track selection]]"></select>
+    </div>
+    <div id="list"></div>
+    <div class="sidefoot"><span id="count"></span><span>[[● 已修改　✓ 已完成|● Edited　✓ Done]]</span></div>
+  </aside>
+  <main>
+    <section class="songTitle spread">
+      <div class="songinfo">
+        <div class="eyebrow"><span id="number"></span><span id="currentRating" class="rating"></span><span id="artist"></span></div>
+        <div class="group"><h1></h1><button id="detail" title="[[查看选段和校订备注|Excerpt and review notes]]" aria-label="[[查看选段和校订备注|Excerpt and review notes]]">i</button></div>
+      </div>
+      <div class="group">
+        <div class="metric"><b id="bpm"></b><small id="segment"></small></div>
+        <span id="queuePosition" hidden></span>
+        <button id="prev" title="[[上一首（[）|Previous ([)]]" aria-label="[[上一首|Previous]]">←</button><button id="next" title="[[下一首（]）|Next (])]]" aria-label="[[下一首|Next]]">→</button>
+        <button id="done">[[标为完成|Mark done]]</button>
+      </div>
+    </section>
+    <div class="desk">
+      <div class="transport spread">
+        <div class="group">
+          <button id="reset" title="[[回到起点（Home）|Go to start (Home)]]" aria-label="[[回到起点|Go to start]]"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z" fill="currentColor"/></svg></button>
+          <button id="play" class="primary" aria-label="[[播放或暂停|Play or pause]]" title="[[播放或暂停（空格）|Play or pause (Space)]]"><svg viewBox="0 0 24 24"><path id="playIcon" d="M7 4v16l13-8Z" fill="currentColor"/></svg></button>
+          <div class="clock"><b id="time">0:00.00</b><small id="where">[[第 1 小节|Bar 1]]</small></div>
+        </div>
+        <div class="tabs" id="mix">
+          <button data-mode="source" title="[[只听原曲（1）|Recording only (1)]]">[[原曲 |Audio ]]<kbd>1</kbd></button>
+          <button data-mode="top" class="on" title="[[只听 MIDI（2）|MIDI only (2)]]">MIDI <kbd>2</kbd></button>
+          <button data-mode="both" title="[[原曲与 MIDI 同步叠听（3）|Recording and MIDI in sync (3)]]">[[叠听 |Mix ]]<kbd>3</kbd></button>
+        </div>
+        <div class="group">
+          <button id="context" title="[[听切点前后各最多 2 秒的原声|Listen to up to two extra seconds at either end]]">[[前后文|Context]]</button>
+          <select id="speed" aria-label="[[播放速度|Playback rate]]" title="[[播放速度|Playback rate]]"><option value="1">1×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select>
+          <button id="loop" title="[[循环（L）|Loop (L)]]" aria-label="[[循环|Loop]]"><svg viewBox="0 0 24 24"><path d="M3 11V9a4 4 0 0 1 4-4h13l-3-3M20 5l-3 3m4 5v2a4 4 0 0 1-4 4H4l3 3M4 19l3-3"/></svg>[[循环|Loop]]</button>
+        </div>
+      </div>
+      <div class="audioStrip">
+        <button id="attach">[[载入原曲|Attach audio]]</button>
+        <span id="audioName"></span>
+        <label>[[原曲起点（秒）|Start (s)]] <input type="number" min="0" step="0.001" id="offset"></label>
+        <button id="detach" hidden>[[移除|Detach]]</button>
+      </div>
+      <div class="ribbon">
+        <div class="miniLabel" id="waveLabel">[[原声|Audio]]</div>
+        <div id="wave" title="[[点按定位，拖拽选择播放范围，双击回到整句|Click to seek, drag to loop, double click to reset]]">
+          <canvas></canvas><div class="before"></div><div class="after"></div><i class="playhead"></i>
+        </div>
+      </div>
+      <div class="spread toolbar">
+        <div class="group tracks">
+          <div class="track top"><button data-track="top" title="[[编辑主旋律（T）|Edit melody (T)]]">Top <span id="nt"></span></button><button id="hearTop" aria-label="[[开关主旋律|Toggle melody]]" title="[[开关主旋律|Toggle melody]]"></button></div>
+          <div class="track root"><button data-track="root" title="[[编辑低音（R）|Edit bass (R)]]">Root <span id="nr"></span></button><button id="hearRoot" aria-label="[[开关低音|Toggle bass]]" title="[[开关低音|Toggle bass]]"></button></div>
+        </div>
+        <div id="ranges" class="group"><button data-range="0,192">[[整句|All]]</button><button data-range="0,96">[[前半|First ½]]</button><button data-range="96,192">[[后半|Last ½]]</button><span id="whichRange"></span></div>
+        <div class="group edits">
+          <label>[[吸附|Snap]]<select id="snap" title="[[拖动时按 Alt 可逐格微调|Hold Alt to move by a single step]]"><option value="1">[[1 格|1 step]]</option><option value="3" selected>1/16</option><option value="4">[[三连音|Triplets]]</option><option value="6">1/8</option><option value="12">1/4</option></select></label>
+          <button id="quantize" title="[[预览选中音符、整轨或两轨的网格量化|Preview grid alignment for the selection or entire parts]]">[[贴网格|Quantize]]</button>
+          <button id="pan" title="[[平移视图（H）|Pan (H)]]" aria-label="[[平移视图|Pan view]]" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3M12 3v18m-3-3 3 3 3-3M9 6l3-3 3 3"/></svg>[[平移|Pan]]</button>
+          <button id="zoomOut" title="[[缩小时间轴|Zoom out]]" aria-label="[[缩小时间轴|Zoom out]]">−</button><button id="zoomIn" title="[[放大时间轴|Zoom in]]" aria-label="[[放大时间轴|Zoom in]]">＋</button>
+          <button id="fit" title="[[定位当前音域并显示四小节|Center on the current part and show four bars]]">[[归位|Fit]]</button>
+        </div>
+      </div>
+      <div id="score">
+        <div id="corner">4 / 4</div>
+        <div id="axis"><div id="ruler" title="[[点拍号定位，点小节数字单独循环，拖选任意范围|Click a beat to seek, a bar number to loop or drag to select]]"></div></div>
+        <div id="piano"><div id="keys"></div></div>
+        <div id="viewport" tabindex="0" aria-label="[[钢琴卷帘编辑区|Piano roll editor]]">
+          <div id="plane">
+            <canvas id="lines"></canvas>
+            <div class="before"></div><div class="after"></div>
+            <div id="rowGlow"></div><div id="notes"></div><div id="box" hidden></div>
+            <i class="playhead"></i>
+          </div>
+        </div>
+      </div>
+      <div id="inspector" class="spread">
+        <div class="group">
+          <button id="undo" title="[[撤销（⌘ Z）|Undo (⌘ Z)]]" aria-label="[[撤销|Undo]]">↶</button><button id="redo" title="[[重做（⌘ ⇧ Z）|Redo (⌘ ⇧ Z)]]" aria-label="[[重做|Redo]]">↷</button>
+          <strong id="picked">[[未选音符|No selection]]</strong>
+          <div id="fields" class="group">
+            <label>[[音高|Pitch]]<input id="pitch" type="number" min="0" max="127" aria-label="[[音高|Pitch]]"></label>
+            <label>[[起格|Start]]<input id="start" type="number" min="0" max="191"></label>
+            <label>[[时值|Length]]<input id="duration" type="number" min="1" max="192" title="[[格数，每拍 12 格|Steps, 12 per beat]]"></label>
+            <label>[[力度|Velocity]]<input id="velocity" type="number" min="1" max="127"></label>
+          </div>
+        </div>
+        <div class="group">
+          <button id="remove" title="[[删除选中音符（Delete）|Delete selection (Delete)]]">[[删除|Delete]]</button><button id="clear">[[清空…|Clear…]]</button>
+          <button id="restore">[[还原…|Revert…]]</button>
+        </div>
+      </div>
+    </div>
+    <div class="guide spread"><span id="hint">[[空白处点按或拖画音符，拖动音符可移调，拖边缘改时值，右键删除。|Click or drag to draw. Drag a note to move it, drag an edge to resize or right-click to delete.]]</span><span id="pointer"></span></div>
+    <div id="tonalPanel"></div>
+    <div class="spread footer"><span id="origin"></span><span>[[4 小节 · 每拍 12 格|4 bars · 12 steps per beat]] · MIDI 0–127</span></div>
+  </main>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="spread"><h2 id="dialogTitle"></h2><button id="close" aria-label="[[关闭|Close]]">×</button></div>
+  <div id="body"></div><div id="actions" class="group"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept=".mid,.midi,.json" hidden>
+<input type="file" id="audioFile" accept="audio/*" hidden>
+<script id="bank" type="application/json">@@bank.json@@</script>
+<script>
+'use strict';
+(() => {
+@@modules@@
+})();
+</script>
+</body>
+</html>

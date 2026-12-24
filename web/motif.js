@@ -34,6 +34,7 @@ window.motifSite = (() => {
           <span id="mfShift"></span>
         </div>
         <div class="mf-actions">
+          <button id="mfEdit" type="button">${tr('校订与贴网格','Edit & quantize')}</button>
           <button id="mfClip" type="button">${tr('打开此选段','Open selection')}</button>
           <button id="mfMidi" type="button">${tr('分轨 MIDI','Root + Top MIDI')}</button>
           <button id="mfSolo" type="button">${tr('仅旋律 MIDI','Top MIDI')}</button>
@@ -60,7 +61,8 @@ window.motifSite = (() => {
     const label = row.tonality ? TonalityPanel.normalize(row.tonality) : null;
     require(!row.midiHash || !label?.midiHash || row.midiHash === label.midiHash,
       '调式标签与当前谱稿不匹配。','Label does not match the score.');
-    return {id:row.id, title:row.title, top, root, bpm:row.bpm, tonality:label,
+    const {start,end,score,sha256,song,priority,changed}=row;
+    return {start,end,score,sha256,song,priority,changed,id:row.id, title:row.title, top, root, bpm:row.bpm, tonality:label,
             midiHash:row.midiHash || label?.midiHash || null};
   }
   function closeLibrary() {
@@ -70,13 +72,13 @@ window.motifSite = (() => {
     $('libSong').replaceChildren();
     $('libCount').textContent = $('libError').textContent = '';
   }
-  async function openSong(index) {
+  async function openSong(index,fromEditor=false) {
     const ticket = ++requestNumber;
     const row = records[index];
     const bytes = MotifMidi.encode(row);
     const score = readMidi(bytes);
-    // A catalog identifies the original split file. Repacked note events have
-    // no source marker and can differ byte-for-byte from that MIDI.
+    // A catalog identifies the original split file. Repacking notes may
+    // produce different bytes, so keep the event digest in the session key.
     const eventId = await digest(bytes);
     score.sourceHash = row.midiHash || eventId;
     score.catalogKey = score.sourceHash + '/' + eventId;
@@ -88,7 +90,8 @@ window.motifSite = (() => {
     $('libCount').textContent = (index+1)+' / '+records.length;
     $('libError').textContent = '';
     showScore(score, row.title);
-    if (row.tonality?.status === 'confirmed') {
+    if (fromEditor) modeSite.setConfirmed(null);
+    if (row.tonality?.status === 'confirmed' && MotifMidi.coversPhrase(row.tonality,!!row.root.length)) {
       const {tonic, modes, mode, stale, status} = row.tonality;
       modeSite.setConfirmed({tonic, modes, mode, stale, status, midiHash:score.sourceHash});
     }
@@ -145,43 +148,14 @@ window.motifSite = (() => {
 
   function select() {
     const bar = $('mfBar').valueAsNumber;
-    const start = (bar-1)*4*midi.ppq, end = start+16*midi.ppq;
-    require(Number.isInteger(bar) && bar>=1 && end<=midi.endTick,
-      '从所选小节起需要完整的 16 拍。','The selected window needs 16 complete beats.');
-    const meter = midi.meters.findLast(m=>m.tick<=start);
-    require(meter && midi.meters.filter(m=>m===meter || (m.tick>start && m.tick<end))
-      .every(m=>m.numerator===4 && m.denominator===4) &&
-      midi.meters.filter(m=>m.tick<start).every(m=>m.numerator===4 && m.denominator===4),
-      '请选择连续的 4/4 小节。','Choose four bars in continuous 4/4.');
-    const micros = midi.tempos.findLast(([t])=>t<=start)[1];
-    require(midi.tempos.every(([t,v])=>t<=start || t>=end || v===micros),
-      '选段内有变速，请选择匀速片段。','Choose a passage with a single tempo.');
-    const topId = $('mfTop').value, rootId = $('mfRoot').value;
-    require(topId!=='' && topId!==rootId, '请选择不同的 Top 和 Root 轨。','Choose Top and a different or empty Root.');
-    const carried_in=[], carried_out=[];
-    function layer(id, name) {
-      if (id==='') return [];
-      const snap = t => Math.round((t-start)*grid/midi.ppq);
-      const notes=[];
-      for (const note of midi.groups[Number(id)].notes) {
-        if (note.start>=end || note.end<=start) continue;
-        if (note.start<start) carried_in.push([name,note.pitch]);
-        if (note.end>end) carried_out.push([name,note.pitch]);
-        const on = Math.max(0,Math.min(steps-1,snap(note.start)));
-        const off = Math.min(steps, Math.max(on+1,snap(note.end)));
-        notes.push([note.pitch,on,off,note.velocity]);
-      }
-      return MotifMidi.validate(notes,name);
-    }
-    const top = layer(topId,'Top'), root = layer(rootId,'Root');
-    require(top.length>0,'选段没有 Top 音符。','The selected Top is empty.');
-    const full = start===0 && end===midi.endTick &&
-      midi.groups.every((g,i)=>[topId,rootId].includes(String(i)));
+    const {top,root,bpm,carried_in,carried_out,full} =
+      MotifMidi.excerpt(midi,bar,$('mfTop').value,$('mfRoot').value);
+    const end = 16*midi.ppq;
     const label = modeSite.getConfirmed();
     const tonality = full && label && !label.stale && label.scope?.start===0 &&
       label.scope.end===end && label.scope.tracks.length===midi.groups.length ? label : null;
     return {schema:'mbti-motif/1',id:active?.id??1,title:active?.title??basename,top,root,
-            bpm:active?.bpm??60000000/micros,has_root:!!root.length,grid,steps,
+            bpm:active?.bpm??bpm,has_root:!!root.length,grid,steps,
             carried_in,carried_out,tonality,midiHash:full ? midi.sourceHash : null,full};
   }
 
@@ -255,5 +229,46 @@ window.motifSite = (() => {
   });
   for (const id of ['mfTop','mfRoot','mfBar','mfToC']) $(id).onchange=render;
   window.addEventListener('mbti-tonality',render);
-  return {refresh,closeLibrary,select,arrays};
+  function editorInput() {
+    if (!midi) return null;
+    let row;
+    try { row=select(); }
+    catch { return {midi,name:basename}; }
+    const label=modeSite.getConfirmed();
+    if (row.full && label && label.scope?.start===0 &&
+        label.scope.end===midi.endTick && label.scope.tracks.length===midi.groups.length)
+      row.tonality=label;
+    if (active && row.full) {
+      const catalog=records.map(r=>r===active ? {...r,top:row.top,root:row.root,
+        tonality:row.tonality??r.tonality} : r);
+      return {catalog,id:active.id,inPlace:true};
+    }
+    const excerpt=MotifMidi.excerpt(midi,$('mfBar').valueAsNumber,$('mfTop').value,$('mfRoot').value);
+    row.start=excerpt.start;
+    row.sha256=midi.sourceHash;
+    return {catalog:[row],id:row.id};
+  }
+
+  async function applyEditor(input,originalGroup) {
+    const row=catalogEntry(input);
+    const index=originalGroup ? records.findIndex(r=>r.id===row.id && r.title===row.title) : -1;
+    if (index>=0) {
+      records[index]={...records[index],...row,sha256:records[index].sha256,song:records[index].song};
+    } else if (active && !originalGroup) {
+      // Editing an excerpt or an unrelated file should not discard the active library.
+      row.id=records.reduce((largest,r)=>Math.max(largest,r.id),0)+1;
+      require(Number.isSafeInteger(row.id),'无法分配曲目编号。','Cannot allocate another track ID.');
+      records.push(row);
+      $('libSong').add(new Option('#'+row.id+' · '+row.title,String(records.length-1)));
+    } else {
+      closeLibrary();
+      records=[row];
+      $('libSong').add(new Option('#'+row.id+' · '+row.title,'0'));
+      $('libNav').hidden=false;
+    }
+    await openSong(index>=0?index:records.length-1,true);
+    $('motifPanel').open=true;
+    return row.id;
+  }
+  return {refresh,closeLibrary,select,arrays,editorInput,applyEditor};
 })();

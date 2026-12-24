@@ -29,3 +29,8 @@
 .mf-actions button:disabled{opacity:.45;cursor:default}
 .layout section{min-width:0}
 @media(max-width:500px){.mf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mf-grid label:last-child{grid-column:1/-1;display:flex;align-items:center;gap:10px}.mf-grid input{width:84px}#motifPanel summary{font-size:14px}}
+#openStudio{width:100%;padding:8px 12px;font-weight:600;color:#17644e;background:#e8f4ed;border:1px solid #c7e1d4;border-radius:8px;cursor:pointer}
+#openStudio:hover{background:#d6eddf}
+html.editing{overflow:hidden}
+#studio{position:fixed;inset:0;padding:0;border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#f3f5f1}
+#studioFrame{border:none;display:block;width:100%;height:100%}

@@ -1,4 +1,4 @@
-# MBTI 0.2.0 使用指南
+# MBTI 0.3.0 使用指南
 
 [返回首页](../README.md) · [English](guide.en.md) · [中文离线页](../midi-to-c.zh-CN.html)
 
@@ -62,3 +62,35 @@ for song_id, entry in library.items():
 目录和 ZIP 包含 `曲目.json`、`分轨/`、`仅旋律/`、`编码.npz` 与 `SHA256.json`。`open_library` 按原编号读取，`validate_library` 校验清单、事件、起止、力度和张量。只提供曲目 JSON 或单独的动机 JSON 时，只能检查事件与标签结构，无法独立核实原 MIDI 或附件，数组从事件重新编码。
 
 曲目 JSON 是记录列表。每条至少提供整数 `id`、`title`、`bpm` 和非空 `top`，可另含 `root`、`tonality`。事件为 `[pitch, start, end, velocity]`，含起格，不含止格。Root 指低声部。调性主音用 `tonic` 表示，C 为 0。录音摘要与 MIDI 摘要分别使用 `sha256` 和 `midiHash`。
+
+## MIDI 校订室
+
+[独立校订室](../midi-editor.zh-CN.html)直接打开本地 MIDI、曲库 JSON、动机 JSON 或校订备份。也可以从[主页](../midi-to-c.zh-CN.html)选择声部和起始小节后进入。点击「应用并返回」把当前曲目的原调事件交回主页。只选部分声部时，原曲库条目保留，另添一条选段。点击「返回」可暂时收起校订室。
+
+- **范围。** 每段为匀速 4/4 拍四小节，共 192 格。长文件可指定起始小节，短文件末尾留空，跨边界音符只保留选段内的时值。导入时按每拍 12 格取整。支持 MIDI 音高 0–127，忽略第 10 通道。导出保存起止、音高、力度、拍号及速度，无法还原原文件中的踏板、弯音、音色或其他轨道。
+- **试听。** 选「载入原曲」，填入这四小节在录音里的起点秒数。已裁好的片段可填 0。按空格播放，按 1、2、3 切换原曲、MIDI、叠听。拖选波形设循环范围。支持 1×、0.75× 和 0.5×。录音应与 MIDI 同速，页面不会自动跟踪自由速度。
+- **改谱。** T 和 R 切换 Top、Root。点空白处或拖画新增，拖中部移动，拖边缘改时值。Shift 多选或框选，方向键微调，Alt / Option 可逐格移动。选中后可输入音高、起格、时值与力度。改动已确认范围内的音符会让调式待复核。撤销会恢复之前的状态。
+- **筛选与保存。** 可按原始评分、曲名、完成状态筛选。「只看 90 分」精确匹配 90 分。草稿按来源、切点和底稿保存。浏览器可能限制本地存储，关闭网页前用 Ctrl / ⌘ + S 备份。旧版 `motif-editor/1` 可单独恢复，也能在已有曲库中按编号、摘要、速度和切点匹配。单独打开缺少底稿的旧备份时，以备份中的音符为还原起点。
+- **导出。** 可下载分轨、仅 Top、动机 JSON 或批量 ZIP。校订室的动机 JSON 保存原调事件与整段调式，可用 `open_library` 读取。需要数组时回到主页导出或调用 `encode_motif`。校订备份保留局部调式、笔记、进度和原声起点。录音需另行载入。
+
+## 贴网格
+
+「吸附」设置手动编辑步长。「贴网格」批量调整已有音符。可选已选音符、当前轨或两轨，预览原起止、变更后起止和最大偏移。应用后可一步撤销。1、3、4、6、12 格分别为基础格、十六分音符、八分三连音、八分音符和四分音符。
+
+```python
+from mbti import open_library, preview_quantization, quantize_motif
+
+library = open_library("motif.json")
+motif = next(iter(library.values())).motif
+plan = preview_quantization(motif, unit=3, edges="both", selection="top")
+if plan.blocked is None:
+    for change in plan.changes:
+        print(change.layer, change.index, change.before, change.after)
+    aligned = plan.apply()
+else:
+    print(plan.blocked.layer, plan.blocked.index, plan.blocked.note)
+
+same_length = quantize_motif(motif, unit=3, edges="start", selection={"top": [0]})
+```
+
+`selection=None` 处理双轨，也可传 `"top"`、`"root"` 或按原始轨内下标从 0 开始选音。算法用动态规划，在每个边界前后一个网格单位内最小化起止位移的平方和。未选音符固定，同轨同音高不重叠。`both` 同时对齐起止，原为单声部的轨道保持单声部。`start` 只贴起点并保持时值，不同音高可能产生重叠，见 `plan.overlap`。无法安放时整批不应用，调用 `apply()` 或直接量化会抛出 `QuantizationConflict`。返回新动机，保留音符数量、音高和力度。

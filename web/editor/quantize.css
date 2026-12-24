@@ -1,0 +1,18 @@
+#quantize{color:var(--main);font-weight:600}
+#quantizer .qFields{display:grid;gap:8px;grid-template-columns:1fr .8fr 1.55fr}
+#quantizer label{display:grid;gap:4px;font-size:12px;color:var(--dim);min-width:0}
+#quantizer select{font-size:13px;color:var(--ink);padding:7px 6px;width:100%}
+#qSummary{padding:10px 12px;background:var(--pale);color:var(--main);font-weight:580;border-radius:8px;margin:14px 0 10px}
+#qWarning{color:#914813;margin:8px 0;font-size:13px}
+#qPreview{max-height:min(220px,32dvh);overflow:auto;overscroll-behavior:contain;border:1px solid var(--edge);border-radius:8px}
+#qPreview table{width:100%;border-spacing:0;text-align:left;font-size:13px;font-variant-numeric:tabular-nums}
+#qPreview th,#qPreview td{padding:5px 9px;white-space:nowrap}
+#qPreview th{position:sticky;top:0;background:var(--matte);color:var(--dim);font-weight:550}
+#qPreview td{border-top:1px solid #edf2ee}
+#qPreview td:last-child{font-weight:600;color:var(--main)}
+#quantizer small{display:block;margin-top:12px}
+@media(max-width:530px){
+  #quantizer .qFields{grid-template-columns:1fr 1fr}
+  #quantizer label:last-child{grid-column:1/-1}
+  #qPreview th,#qPreview td{padding-inline:4px;font-size:12px}
+}

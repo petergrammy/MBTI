@@ -86,5 +86,60 @@ const MotifMidi = (() => {
     return join([utf8.encode('MThd'), u32be(6), u16be(1), u16be(tracks.length), u16be(PPQ), ...tracks]);
   }
 
-  return {encode, validate};
+  // Both the converter and the editor clip and round notes with the same rules.
+  // Only the editor permits trailing silence after the file ends.
+  function excerpt(midi, bar, topId, rootId, pad = false) {
+    const grid = GRID, steps = STEPS;
+    const tr = (cn, english) => en ? english : cn;
+    function require(ok, cn, english) {
+      if (!ok) throw Error(tr(cn, english));
+    }
+    const start = (bar-1)*4*midi.ppq, end = start+16*midi.ppq;
+    require(Number.isInteger(bar) && bar>=1 && (end<=midi.endTick || (pad && start<midi.endTick)),
+      '从所选小节起需要完整的 16 拍。','The selected window needs 16 complete beats.');
+    const meter = midi.meters.findLast(m=>m.tick<=start);
+    require(meter && midi.meters.filter(m=>m===meter || (m.tick>start && m.tick<end))
+      .every(m=>m.numerator===4 && m.denominator===4) &&
+      midi.meters.filter(m=>m.tick<start).every(m=>m.numerator===4 && m.denominator===4),
+      '请选择连续的 4/4 小节。','Choose four bars in continuous 4/4.');
+    const micros = midi.tempos.findLast(([t])=>t<=start)[1];
+    require(midi.tempos.every(([t,v])=>t<=start || t>=end || v===micros),
+      '选段内有变速，请选择匀速片段。','Choose a passage with a single tempo.');
+    require((topId!=='' || pad) && topId!==rootId, '请选择不同的 Top 和 Root 轨。','Choose Top and a different or empty Root.');
+    const carried_in=[], carried_out=[];
+    function layer(id, name) {
+      if (id==='') return [];
+      const snap = t => Math.round((t-start)*grid/midi.ppq);
+      const notes=[];
+      for (const note of midi.groups[Number(id)].notes) {
+        if (note.start>=end || note.end<=start) continue;
+        if (note.start<start) carried_in.push([name,note.pitch]);
+        if (note.end>end) carried_out.push([name,note.pitch]);
+        const on = Math.max(0,Math.min(steps-1,snap(note.start)));
+        const off = Math.min(steps, Math.max(on+1,snap(note.end)));
+        notes.push([note.pitch,on,off,note.velocity]);
+      }
+      return MotifMidi.validate(notes,name);
+    }
+    const top = layer(topId,'Top'), root = layer(rootId,'Root');
+    require(top.length>0 || (pad && root.length),'选段没有 Top 音符。','The selected Top is empty.');
+    const full = start===0 && end===midi.endTick &&
+      midi.groups.every((g,i)=>[topId,rootId].includes(String(i)));
+    const offset = midi.tempos.reduce((seconds,[tick,tempo],i) => {
+      if (tick >= start) return seconds;
+      const stop = Math.min(start, midi.tempos[i+1]?.[0] ?? start);
+      return seconds + (stop-tick)*tempo/(1e6*midi.ppq);
+    },midi.sourceStart ?? 0);
+    return {top, root, bpm:60000000/micros, start:offset, carried_in, carried_out, full};
+  }
+
+  function coversPhrase(label, hasRoot) {
+    if (!label?.scope) return true;
+    const {start,end,ppq,tracks}=label.scope;
+    if (start!==0 || !Number.isInteger(ppq) || ppq<=0 || end!==16*ppq ||
+        !Array.isArray(tracks) || new Set(tracks).size!==tracks.length) return false;
+    if (tracks.length===2 && tracks.includes('top') && tracks.includes('root')) return true;
+    return tracks.length===(hasRoot?2:1) && (hasRoot || tracks[0]!=='root');
+  }
+  return {encode, validate, excerpt, coversPhrase};
 })();

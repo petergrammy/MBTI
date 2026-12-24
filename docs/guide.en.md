@@ -1,4 +1,4 @@
-# MBTI 0.2.0 guide
+# MBTI 0.3.0 guide
 
 [Home](../README.md) · [中文](guide.zh-CN.md) · [English offline page](../midi-to-c.en.html)
 
@@ -62,3 +62,35 @@ for song_id, entry in library.items():
 An unpacked library or ZIP contains `曲目.json`, `分轨/`, `仅旋律/`, `编码.npz` and `SHA256.json`. Use `open_library` for access by original song ID. Use `validate_library` to check the manifest, MIDI variants, events, timing, velocity and tensors. Standalone catalog or motif JSON supports structural checks only. The reader rebuilds arrays from events and cannot verify absent source files.
 
 A catalog is a list of records. Provide an integer `id`, `title`, `bpm` and nonempty `top`, with optional `root` and `tonality`. Each event is `[pitch, start, end, velocity]` with an exclusive end. Root is the lower voice. The tonal center is `tonic` with C equal to 0. Recording and MIDI digests are separate fields, `sha256` and `midiHash`.
+
+## MIDI editor
+
+Open a local MIDI, catalog, motif JSON or backup in the [standalone editor](../midi-editor.en.html). You can also select parts and a first bar in the [converter](../midi-to-c.en.html) and open **MIDI editor**. **Apply & return** sends the current original-key score back. A subset of a catalog item returns as a separate entry. **Back** hides the editor.
+
+- **Scope.** Each excerpt spans four bars in 4/4 at a single tempo. Pick a start bar for longer files. Short files end in silence. Crossing notes are clipped. Timing is rounded to 12 steps per beat on import. Pitches span 0–127. Channel 10 percussion is excluded. MIDI exports keep pitch, timing, velocity, meter and tempo. Pedal events, pitch bends, timbre and extra tracks are outside this representation.
+- **Playback.** Attach a local recording and set the excerpt start in seconds. Use 0 for a pre-cut clip. Press Space to play, then 1, 2 or 3 for recording, MIDI or mix. Drag the waveform to loop a range. Choose 1×, 0.75× or 0.5×. Audio must follow the MIDI tempo. The editor does not track free timing.
+- **Editing.** T and R select Top or Root. Click or drag to draw, drag a note to move it and drag either edge to resize. Shift selects multiple notes. Use arrows to nudge, Alt / Option for one step. The inspector edits pitch, start, length and velocity. Editing inside a confirmed analysis scope marks it for review. Undo restores its earlier state.
+- **Progress.** Filter by initial score, title or completion. Only 90 means exactly 90. Local drafts are keyed to the source, excerpt and baseline. Some browsers limit local storage. Back up with Ctrl / ⌘ + S before closing. Open a legacy `motif-editor/1` backup on its own or restore it against matching IDs, source hashes, tempi and excerpt bounds. A legacy backup without a baseline uses its own notes as the original when opened alone.
+- **Downloads.** Export separate MIDI parts, Top alone, motif JSON or a ZIP. Editor motif JSON stores original-key events and full-phrase labels for `open_library`. Export arrays in the converter or call `encode_motif`. A progress backup also keeps partial reviews, notes, completion and recording offsets. Reattach recordings separately.
+
+## Grid quantization
+
+Snap sets the step for manual edits. Quantize previews changes to existing notes in the selection, current part or both parts. Inspect the old and proposed edges and largest shift. Apply once and undo once. Units 1, 3, 4, 6 and 12 represent a single step, sixteenth, eighth-note triplet, eighth and quarter note.
+
+```python
+from mbti import open_library, preview_quantization, quantize_motif
+
+library = open_library("motif.json")
+motif = next(iter(library.values())).motif
+plan = preview_quantization(motif, unit=3, edges="both", selection="top")
+if plan.blocked is None:
+    for change in plan.changes:
+        print(change.layer, change.index, change.before, change.after)
+    aligned = plan.apply()
+else:
+    print(plan.blocked.layer, plan.blocked.index, plan.blocked.note)
+
+same_length = quantize_motif(motif, unit=3, edges="start", selection={"top": [0]})
+```
+
+Use `selection=None` for both parts, `"top"` or `"root"` for one part, or a mapping of zero-based indices in the original parts. Dynamic programming minimizes the sum of squared edge shifts within one grid unit per edge. Unselected notes stay fixed. Equal pitches cannot overlap in the same part. With `both`, both edges align and monophonic parts stay monophonic. With `start`, durations stay fixed. Different pitches may overlap, as reported by `plan.overlap`. A blocked plan has no partial edits. Applying it or quantizing directly raises `QuantizationConflict`. The result is a new motif with the same pitches, velocities and note counts.

@@ -1,7 +1,8 @@
-"""Build both offline pages from the same player, scales and analysis code."""
+"""Build the bilingual converter and editor with shared MIDI and tonality code."""
 
 import argparse
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -14,15 +15,67 @@ def source(name):
     return (HERE / name).read_text(encoding="utf-8").strip()
 
 
+def editor_template(lang, page, tonality):
+    # Reuse the localized Standard MIDI reader from the existing converter.
+    reader = page[
+        page.index("function readMidi(") : page.index("function stepsThroughLastBar(")
+    ]
+    scripts = [reader, tonality, source("panel.js"), source("motif-midi.js")]
+    scripts.extend(
+        source(f"editor/{name}.js")
+        for name in (
+            "player",
+            "archive",
+            "session",
+            "roll",
+            "mode",
+            "quantize",
+            "open",
+            "files",
+            "app",
+            "embed",
+        )
+    )
+    if any("</script" in text.lower() for text in scripts):
+        raise ValueError("Unexpected editor script terminator")
+    css = "\n".join(
+        source(name)
+        for name in (
+            "panel.css",
+            "editor/editor.css",
+            "editor/mode.css",
+            "editor/quantize.css",
+        )
+    )
+    template = re.sub(
+        r"\[\[([^|]+)\|(.+?)\]\]",
+        lambda m: m[2 if lang == "en" else 1],
+        source("editor/editor.html"),
+    )
+    return (
+        template.replace("@@lang@@", lang)
+        .replace("@@styles@@", css)
+        .replace("@@modules@@", "\n\n".join(scripts))
+    )
+
+
 def render():
     scales = json.loads((ROOT / "mbti/scales.json").read_text(encoding="utf-8"))
     tonality = source("tonality.js.in").replace("@@scale_steps@@", json.dumps(scales))
-    scripts = [tonality, source("panel.js"), source("site.js"),
-               source("motif-midi.js"), source("motif.js")]
+    scripts = [
+        tonality,
+        source("panel.js"),
+        source("site.js"),
+        source("motif-midi.js"),
+        source("motif.js"),
+        source("studio.js"),
+    ]
     if any("</script" in text.lower() for text in scripts):
         raise ValueError("Unexpected script terminator")
     fragments = {
-        "styles": "\n".join(source(name) for name in ("panel.css", "site.css", "motif.css")),
+        "styles": "\n".join(
+            source(name) for name in ("panel.css", "site.css", "motif.css")
+        ),
         "bank.json": source("bank.json"),
         "player.js": source("player.js"),
         "modules": "\n\n".join(scripts),
@@ -30,7 +83,12 @@ def render():
     pages = {}
     for lang in LANGUAGES:
         page = source(f"page.{lang}.html")
-        for name, value in fragments.items():
+        editor = editor_template(lang, page, tonality)
+        standalone = editor.replace("@@bank.json@@", fragments["bank.json"])
+        pages[f"midi-editor.{lang}.html"] = (standalone + "\n").encode()
+        # Reuse the parent's sample bank. Encode the static template as inert JSON.
+        embedded = json.dumps(editor, ensure_ascii=False).replace("<", r"\u003c")
+        for name, value in {**fragments, "studio": embedded}.items():
             tag = f"@@{name}@@"
             if page.count(tag) != 1:
                 raise ValueError(f"Expected one {tag} in {lang}")

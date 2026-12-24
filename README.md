@@ -1,23 +1,23 @@
 # MBTI
 
-MIDI-Based Tokenization Initiative · 0.2.0
+MIDI-Based Tokenization Initiative · 0.3.0
 
 [English guide](docs/guide.en.md) · [中文指南](docs/guide.zh-CN.md) · [Python API](#python-api)
 
-**New in 0.2.0** — Read original MIDI events, separate Root and Top, encode four bars with velocity, open a local catalog, and review eight possible modes per tonic. Both HTML downloads include the same offline analysis tools.
+**0.3.0** brings the four-bar MIDI editor and grid quantization to the offline tools. Compare a local recording with Root and Top, preview timing changes, and apply them to a copy of the score. The Python API uses the same grid and alignment rules.
 
-**0.2.0 新增功能**　读取原始事件和四小节曲库，分开保存 Root 和 Top、全音域起音与延续、力度。中英文离线页支持选主音、多调式确认、导入导出及双轨 MIDI 下载。
+**0.3.0 新增 MIDI 校订室与贴网格。** 可在钢琴卷帘窗中编辑 Top 和 Root，载入本地原曲同步对照，预览逐音改动后再应用。Python API 和网页采用相同的网格与对齐规则。
 
-## MIDI to C · MIDI 归一到 C
+## Offline tools · 离线工具
 
-| Language / 语言 | Offline tool / 离线工具 |
-| --- | --- |
-| English | [MIDI to C](./midi-to-c.en.html) |
-| 简体中文 | [MIDI 归一到 C](./midi-to-c.zh-CN.html) |
+| Language / 语言 | Analyze, edit and encode / 分析、校订与编码 | Edit directly / 直接校订 |
+| --- | --- | --- |
+| English | [MIDI to C](./midi-to-c.en.html) | [MIDI editor](./midi-editor.en.html) |
+| 简体中文 | [MIDI 归一到 C](./midi-to-c.zh-CN.html) | [MIDI 校订室](./midi-editor.zh-CN.html) |
 
-Download either HTML file from GitHub and open it in your browser. Select a MIDI file and its original tonic, or try a built-in example. All processing stays on your device.
+Download one HTML file and open it locally. Each file works offline. In MIDI to C, click **MIDI editor** to edit the selected phrase. **Apply & return** sends the current score back to the converter. Export a JSON backup to keep a whole editing session.
 
-下载任一 HTML 文件后，用浏览器打开。选择 MIDI 文件和原曲主音，或直接运行内置示例。文件在本机处理。
+下载其中一个 HTML 文件，用浏览器打开即可。主页点击**MIDI 校订室**进入当前选段，**应用并返回**将当前曲目的校订稿带回主页。多首进度请在校订室里备份为 JSON。原曲、曲库与草稿均留在本机。
 
 | Export mode / 导出方式 | Result / 输出 |
 | --- | --- |
@@ -97,6 +97,7 @@ The bundled example lasts two bars. Four-bar examples in the guides use a file t
 | --- | --- |
 | `read_midi`, `list_tracks`, `encode_midi` | Source ticks, tracks, sparse and time formats · 原始事件、选轨和原有两种编码 |
 | `select_motif`, `encode_motif`, `write_motif` | Four-bar parts, arrays and MIDI · 双声部截取、编码与写回 |
+| `preview_quantization`, `quantize_motif` | Preview and apply grid alignment · 预览逐音差异，按选区或声部贴网格 |
 | `analyze_tonality`, `confirm_tonality`, `normalize_tonality` | Rank, confirm and restore decisions · 排序、人工确认与旧版标签迁移 |
 | `open_library`, `validate_library` | Catalog JSON, directory or ZIP · 曲库读取、分轨与数组校验 |
 
@@ -108,8 +109,8 @@ python web/build.py
 python web/build.py --check
 ```
 
-The builder uses the standard library, renders both pages, and embeds the shared scale definitions from [scales.json](mbti/scales.json). To exercise the offline pages, install Playwright and Chromium and run `python -m tests.check_web`. Add `--catalog /path/to/曲目.json` to compare a local catalog with Python. No browser dependencies are required by the package.
+The builder uses the standard library, renders four standalone HTML files, and embeds the shared scale definitions from [scales.json](mbti/scales.json). To exercise the offline pages, install Playwright and Chromium and run `python -m tests.check_web` and `python -m tests.check_editor`. Add `--catalog /path/to/曲目.json` to compare a local catalog with Python. No browser dependencies are required by the package.
 
-网页构建使用 Python 标准库。运行 `python web/build.py` 会同时更新仓库根目录的两份 HTML。浏览器测试需另装 Playwright 和 Chromium，可用 `python -m tests.check_web` 运行。
+网页构建使用 Python 标准库。运行 `python web/build.py` 会同时更新仓库根目录的四份 HTML。浏览器测试需另装 Playwright 和 Chromium，分别运行 `python -m tests.check_web` 和 `python -m tests.check_editor`。
 
 Piano samples · 钢琴采样　[Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The existing offline bank is trimmed, levelled and resampled to mono. 已裁剪、调整音量并转换为单声道。

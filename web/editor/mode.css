@@ -1,0 +1,11 @@
+#tonalPanel{margin:0 0 10px}
+#tonalPanel .tm-extra{display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap}
+#modeMeasure{font-size:12px;color:var(--dim)}
+#keys button.modeKey{background:#145e55;color:white;box-shadow:inset 4px 0 #75e4cd}
+.note.modeCenter{background:#09574e;box-shadow:inset 0 -3px #8af4d8}
+.note.modeOut{background:#b54b20;box-shadow:inset 0 -3px #ffbe69}
+.note.modeOut.inactive,.note.modeCenter.inactive{opacity:.66}
+#score.modePicking #plane,#score.modePicking .note,#score.modePicking #keys button{cursor:crosshair!important}
+#score.modePicking{outline:2px solid #40a98b}
+#score.modePicking #rowGlow{background:#118b6a22}
+@media(max-width:760px){.toolbar .edits{flex-wrap:wrap}}

@@ -56,6 +56,7 @@ canvas{width:100%;height:232px;display:block}.info{display:flex;flex-wrap:wrap;g
 <input class="sr" type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi">
 <label for="file" class="pick"><b id="filename">选择本地文件</b><small>.mid / .midi · 在浏览器内处理</small></label>
 <div id="libraryHost"></div>
+<button id="openStudio" type="button">MIDI 校订室 ↗</button>
 <div class="field"><label for="root">移调所用主音</label><select id="root"></select><p id="shiftHint" class="sub"></p></div>
 <button id="findMode" class="link" type="button" hidden>匹配调式 ↓</button>
 <div class="field"><label for="track">试听与导出音轨</label><select id="track" disabled><option>请先选择 MIDI</option></select></div>
@@ -91,6 +92,8 @@ canvas{width:100%;height:232px;display:block}.info{display:flex;flex-wrap:wrap;g
 </section></div>
 <p class="credit">钢琴采样 · <a href="https://github.com/Tonejs/audio/tree/master/salamander" target="_blank" rel="noopener noreferrer">Salamander Grand Piano</a> · Alexander Holm · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>（已裁剪、调整音量并转为单声道）</p>
 </main>
+<dialog id="studio" aria-label="MIDI 校订室"><iframe id="studioFrame" title="MIDI 校订室"></iframe></dialog>
+<script id="studioSource" type="application/json">@@studio@@</script>
 <script id="engine">
 "use strict";
 const rootNames = ["C","C♯ / D♭","D","D♯ / E♭","E","F","F♯ / G♭","G","G♯ / A♭","A","A♯ / B♭","B"];
@@ -122,7 +125,7 @@ function readMidi(bytes) {
   const groups = [], decoder = new TextDecoder();
   const tempos = new Map([[0,500000]]); // microseconds per quarter, default 120 BPM
   const meters = new Map([[0, {tick:0, numerator:4, denominator:4}]]);
-  let readTracks = 0, repaired = 0, endTick = 0;
+  let readTracks = 0, repaired = 0, endTick = 0, sourceStart = 0;
   while (readTracks < trackCount) {
     limit = bytes.length;
     const kind = tag(), size = u32(); need(size);
@@ -159,6 +162,10 @@ function readMidi(bytes) {
       else { if (!running) throw Error("MIDI 事件缺少状态字节。"); status = running; }
       if (status === 255) {
         const type = byte(), len = vlq(); need(len);
+        if (type === 6 && !tick && len <= 100) {
+          const marker = /^Source (\d+(?:\.\d+)?)s - [\d.]+s$/.exec(decoder.decode(bytes.subarray(pos, pos+len)));
+          if (marker && Number(marker[1]) < 1e9) sourceStart = Number(marker[1]);
+        }
         if (type === 3 && !name) name = decoder.decode(bytes.subarray(pos, pos+len)).replace(/\0/g,"").trim();
         if (type === 0x51 && len === 3) {
           const micros = (bytes[pos] << 16) | (bytes[pos+1] << 8) | bytes[pos+2];
@@ -190,7 +197,7 @@ function readMidi(bytes) {
     }
     pos = end;
   }
-  return {ppq, groups, repaired, endTick, tempos:[...tempos].sort((a,b)=>a[0]-b[0]), meters:Array.from(meters.values()).sort((a,b)=>a.tick-b.tick)};
+  return {ppq, groups, repaired, endTick, sourceStart, tempos:[...tempos].sort((a,b)=>a[0]-b[0]), meters:Array.from(meters.values()).sort((a,b)=>a.tick-b.tick)};
 }
 
 function stepsThroughLastBar(midi, endTick, grid) {

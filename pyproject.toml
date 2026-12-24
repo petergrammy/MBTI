@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mbti-midi"
-version = "0.2.0"
+version = "0.3.0"
 description = "MIDI-Based Tokenization Initiative: MIDI, Root/Top motifs, tonality and piano roll encodings"
 readme = "README.md"
 requires-python = ">=3.10"
