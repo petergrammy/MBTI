@@ -12,3 +12,6 @@ dependencies = ["mido>=1.3.3,<2", "numpy>=1.22"]
 
 [tool.setuptools]
 packages = ["mbti"]
+
+[tool.setuptools.package-data]
+mbti = ["scales.json"]
