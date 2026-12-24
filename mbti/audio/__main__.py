@@ -12,7 +12,9 @@ def main():
     parser = argparse.ArgumentParser(prog="python -m mbti.audio")
     commands = parser.add_subparsers(dest="command", required=True)
     server = commands.add_parser("serve", help="Run the local browser application")
-    server.add_argument("--port", type=int, default=8765)
+    server.add_argument(
+        "--port", type=int, help="Bind a specific local port, or use 0 for a free port"
+    )
     server.add_argument("--lang", choices=("zh-CN", "en"), default="zh-CN")
     server.add_argument(
         "--open", action="store_true", help="Open the local page in a browser"
@@ -49,6 +51,8 @@ def main():
         elif args.command == "serve":
             from .server import serve
 
+            if args.port is not None and not 0 <= args.port <= 65535:
+                parser.error("Expected a port from 0 to 65535.")
             serve(directory, port=args.port, lang=args.lang, open_browser=args.open)
         else:
             targets = [args.output] + ([args.json] if args.json else [])

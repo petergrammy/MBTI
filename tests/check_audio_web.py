@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from mbti import select_motif
 from mbti.audio import AudioEngine, Segment, Transcription
 from mbti.audio._weights import digest
-from mbti.audio.server import LocalServer
+from mbti.audio.server import DEFAULT_PORT, LocalServer
 from tests.check_web import ROOT, export
 from tests.test_motif import padded_example
 
@@ -61,7 +61,9 @@ def run(browser, origin, tool, lang, upload, screenshots):
     page.goto((ROOT / filename).as_uri())
     page.click("#audioTool")
     assert page.is_visible("#auSetup") and not page.is_visible("#auDesk")
-    assert page.get_attribute("#auLocal", "href").endswith(filename + "#audio")
+    assert page.get_attribute("#auLocal", "href") == (
+        f"http://127.0.0.1:{DEFAULT_PORT}/{filename}#audio"
+    )
     page.goto(origin + "/" + filename + "#audio")
     page.wait_for_selector("#auDesk")
     page.set_input_files("#auFile", upload)

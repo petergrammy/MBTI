@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import distribution
 import json
@@ -18,6 +19,7 @@ PAGES = tuple(
     for lang in ("zh-CN", "en")
 )
 MAX_BYTES = 128 * 1024 * 1024
+DEFAULT_PORT = 18765
 
 
 def pages_directory() -> Path:
@@ -77,7 +79,7 @@ class LocalServer(ThreadingHTTPServer):
     # Allow running inference to clean up temporary files on normal shutdown.
     daemon_threads = False
 
-    def __init__(self, engine, port=8765, *, pages=None):
+    def __init__(self, engine, port=DEFAULT_PORT, *, pages=None):
         self.engine = engine
         self.pages = Path(pages) if pages else pages_directory()
         self.busy = threading.Lock()
@@ -197,11 +199,18 @@ class Handler(BaseHTTPRequestHandler):
             self._line(error="analysis", detail=type(exc).__name__)
 
 
-def serve(model_dir=None, *, port=8765, lang="zh-CN", open_browser=False):
+def serve(model_dir=None, *, port=None, lang="zh-CN", open_browser=False):
     import webbrowser
 
     engine = AudioEngine(model_dir)
-    with LocalServer(engine, port) as server:
+    try:
+        server = LocalServer(engine, DEFAULT_PORT if port is None else port)
+    except OSError as exc:
+        # Never take over another service or silently change an explicit port.
+        if exc.errno != errno.EADDRINUSE or port is not None:
+            raise
+        server = LocalServer(engine, 0)
+    with server:
         page = f"{server.origin}/midi-to-c.{lang}.html#audio"
         print(f"MBTI · {page}\nCtrl+C to stop.", flush=True)
         if open_browser:

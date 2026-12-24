@@ -46,6 +46,20 @@ class AudioServerTests(unittest.TestCase):
         self.assertFalse(self.http.busy.locked())
         return [json.loads(line) for line in data.splitlines()]
 
+    def test_busy_default_opens_the_new_address_and_respects_explicit_ports(self):
+        with (
+            patch.object(server, "DEFAULT_PORT", self.http.server_port),
+            patch.object(server.LocalServer, "serve_forever", autospec=True) as run,
+            patch("webbrowser.open") as browse,
+            patch("builtins.print"),
+        ):
+            server.serve(open_browser=True)
+            address = run.call_args.args[0].origin
+            self.assertNotEqual(address, self.http.origin)
+            browse.assert_called_once_with(f"{address}/midi-to-c.zh-CN.html#audio")
+            with self.assertRaises(OSError):
+                server.serve(port=self.http.server_port)
+
     def test_status_and_pages(self):
         self.assertEqual(self.http.server_address[0], "127.0.0.1")
         with patch.object(server, "check_installation") as check:

@@ -1297,12 +1297,12 @@ function createAudioTool({onEdit, onShow}) {
     </div>
     <div id="auSetup" hidden>
       <p>${tr('录音由本机 Python 处理。请先启动音频服务，再打开带转录功能的本机网页。','Audio runs in Python on this computer. Start the service, then open the local app.')}</p>
-      <code>python -m mbti.audio serve --lang ${zh?'zh-CN':'en'}</code>
+      <code>python -m mbti.audio serve --lang ${zh?'zh-CN':'en'} --open</code>
       <details><summary>${tr('首次安装','First-time setup')}</summary>
         <p>${tr('在 MBTI 仓库根目录安装音频依赖。模型只需下载一次。已有冻结权重可用 --model-dir 指定目录。','Install the optional packages from the repository. Download weights once, or point --model-dir to an existing frozen directory.')}</p>
         <code>python -m pip install ".[audio]"<br>python -m mbti.audio models</code>
       </details>
-      <a class="au-primary" id="auLocal" href="http://127.0.0.1:8765/${route}#audio" target="_blank" rel="noopener">
+      <a class="au-primary" id="auLocal" href="http://127.0.0.1:18765/${route}#audio" target="_blank" rel="noopener">
         ${tr('打开本机音频版','Open local audio app')} ↗</a>
     </div>
     <div id="auDesk" hidden>
